@@ -6,6 +6,7 @@ import makeWASocket, {
   Browsers,
   proto,
 } from "@whiskeysockets/baileys";
+import fs from "node:fs";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
 import readline from "node:readline";
@@ -18,6 +19,116 @@ import { validateUrl, downloadVideo, downloadAudio } from "./lib/downloader.js";
 const logger = pino({ level: "silent" });
 let isProcessing = false;
 const recentMessages = new Map();
+const rawProtoBytes = new WeakMap();
+
+try {
+  const origDecode = proto.Message.decode.bind(proto.Message);
+  proto.Message.decode = function (reader, length) {
+    let raw = null;
+    if (reader instanceof Uint8Array) {
+      raw = Buffer.from(reader);
+    } else if (reader && reader.buf instanceof Uint8Array) {
+      const start = reader.pos || 0;
+      const end = length !== undefined ? start + length : reader.len;
+      raw = Buffer.from(reader.buf.subarray(start, end));
+    }
+    const decoded = origDecode(reader, length);
+    if (raw && decoded && typeof decoded === "object") {
+      rawProtoBytes.set(decoded, raw);
+    }
+    return decoded;
+  };
+} catch (e) {
+  console.error("Gagal pasang hook decode:", e.message);
+}
+
+function readVarint(buf, offset) {
+  let result = 0n;
+  let shift = 0n;
+  let pos = offset;
+  while (pos < buf.length) {
+    const b = buf[pos++];
+    result |= BigInt(b & 0x7f) << shift;
+    if ((b & 0x80) === 0) return { value: result, next: pos };
+    shift += 7n;
+    if (shift > 70n) return null;
+  }
+  return null;
+}
+
+function isPrintableAscii(buf) {
+  if (buf.length === 0) return false;
+  for (let i = 0; i < buf.length; i++) {
+    if (buf[i] < 0x20 || buf[i] > 0x7e) return false;
+  }
+  return true;
+}
+
+function decodeRawProto(buf, depth = 0) {
+  if (!buf || buf.length === 0) return null;
+  const out = {};
+  let pos = 0;
+  let count = 0;
+
+  while (pos < buf.length) {
+    const tagRes = readVarint(buf, pos);
+    if (!tagRes) return null;
+    pos = tagRes.next;
+
+    const field = Number(tagRes.value >> 3n);
+    const wire = Number(tagRes.value & 7n);
+    if (field <= 0 || field > 536870911) return null;
+
+    let val;
+    if (wire === 0) {
+      const v = readVarint(buf, pos);
+      if (!v) return null;
+      pos = v.next;
+      val =
+        v.value <= BigInt(Number.MAX_SAFE_INTEGER)
+          ? Number(v.value)
+          : v.value.toString();
+    } else if (wire === 1) {
+      if (pos + 8 > buf.length) return null;
+      val = `<fixed64 ${buf.subarray(pos, pos + 8).toString("hex")}>`;
+      pos += 8;
+    } else if (wire === 2) {
+      const lenRes = readVarint(buf, pos);
+      if (!lenRes) return null;
+      const len = Number(lenRes.value);
+      pos = lenRes.next;
+      if (len < 0 || pos + len > buf.length) return null;
+      const sub = buf.subarray(pos, pos + len);
+      pos += len;
+
+      if (isPrintableAscii(sub)) {
+        val = sub.toString("utf8");
+      } else {
+        const nested = depth < 4 ? decodeRawProto(sub, depth + 1) : null;
+        val =
+          nested || `<bytes ${len}B ${sub.subarray(0, 12).toString("hex")}>`;
+      }
+    } else if (wire === 5) {
+      if (pos + 4 > buf.length) return null;
+      val = `<fixed32 ${buf.subarray(pos, pos + 4).toString("hex")}>`;
+      pos += 4;
+    } else {
+      return null;
+    }
+
+    const key = `f${field}`;
+    if (out[key] === undefined) {
+      out[key] = val;
+    } else if (Array.isArray(out[key])) {
+      out[key].push(val);
+    } else {
+      out[key] = [out[key], val];
+    }
+    count++;
+  }
+
+  return count > 0 ? out : null;
+}
 
 function jsonReplacer(_key, val) {
   if (val && val.type === "Buffer" && Array.isArray(val.data)) {
@@ -27,34 +138,6 @@ function jsonReplacer(_key, val) {
     return `<Uint8Array ${val.length} bytes>`;
   }
   return val;
-}
-
-function inspectWebpChunks(buf) {
-  if (!buf || buf.length < 12) return { valid: false };
-  const riff = buf.subarray(0, 4).toString("ascii");
-  const webp = buf.subarray(8, 12).toString("ascii");
-  if (riff !== "RIFF" || webp !== "WEBP") {
-    return { valid: false, header: `${riff}/${webp}`, size: buf.length };
-  }
-
-  const chunks = [];
-  let exifText = null;
-  let offset = 12;
-  while (offset + 8 <= buf.length) {
-    const id = buf.subarray(offset, offset + 4).toString("ascii");
-    const size = buf.readUInt32LE(offset + 4);
-    chunks.push(`${id}(${size}B)`);
-    if (id === "EXIF" && offset + 8 + size <= buf.length) {
-      const raw = buf.subarray(offset + 8, offset + 8 + size).toString("utf8");
-      const jsonStart = raw.indexOf("{");
-      exifText =
-        jsonStart >= 0
-          ? raw.slice(jsonStart).replace(/\0+$/, "")
-          : raw.slice(0, 200);
-    }
-    offset += 8 + size + (size % 2);
-  }
-  return { valid: true, size: buf.length, chunks, exifText };
 }
 
 function askQuestion(prompt) {
@@ -174,36 +257,33 @@ const commands = {
       );
     }
 
-    const fullMsg = ctx.stanzaId ? recentMessages.get(ctx.stanzaId) : null;
-    const rawTarget = fullMsg?.message || ctx.quotedMessage;
-
-    const stickerFields = Object.keys(
-      proto?.Message?.StickerMessage?.prototype || {},
-    );
-    const msgTypes = Object.keys(proto?.Message?.prototype || {}).filter((k) =>
-      /sticker|audio|sound|music/i.test(k),
-    );
-
-    let webpInfo = "tidak ada / gagal diunduh";
+    let baileysVer = "unknown";
     try {
-      const dlTarget = fullMsg || { key: msg.key, message: ctx.quotedMessage };
-      const buf = await downloadMediaMessage(
-        dlTarget,
-        "buffer",
-        {},
-        { logger },
+      const pkg = JSON.parse(
+        fs.readFileSync(
+          "./node_modules/@whiskeysockets/baileys/package.json",
+          "utf8",
+        ),
       );
-      webpInfo = inspectWebpChunks(buf);
-    } catch (e) {
-      webpInfo = `error: ${e.message}`;
-    }
+      baileysVer = pkg.version;
+    } catch {}
+
+    const fullMsg = ctx.stanzaId ? recentMessages.get(ctx.stanzaId) : null;
+    const fullRaw = fullMsg?.message
+      ? rawProtoBytes.get(fullMsg.message)
+      : null;
+    const quotedRaw = rawProtoBytes.get(ctx.quotedMessage) || null;
+    const targetRaw = fullRaw || quotedRaw;
+
+    const decodedWire = targetRaw ? decodeRawProto(targetRaw) : null;
 
     const report = [
+      `BAILEYS_VERSION: ${baileysVer}`,
       `SOURCE: ${fullMsg ? "FULL_MSG" : "QUOTED_ONLY"}`,
-      `RAW_MESSAGE:\n${JSON.stringify(rawTarget, jsonReplacer, 2)}`,
-      `WEBP_INFO:\n${JSON.stringify(webpInfo, null, 2)}`,
-      `PROTO_STICKER_FIELDS:\n${JSON.stringify(stickerFields)}`,
-      `PROTO_MATCH_TYPES:\n${JSON.stringify(msgTypes)}`,
+      `RAW_BYTES_LEN: full=${fullRaw?.length ?? 0}, quoted=${quotedRaw?.length ?? 0}`,
+      `STUB_TYPE: ${fullMsg?.messageStubType ?? "none"}`,
+      `QUOTED_DECODED:\n${JSON.stringify(ctx.quotedMessage, jsonReplacer, 2)}`,
+      `WIRE_PROTO:\n${JSON.stringify(decodedWire, null, 2)}`,
     ].join("\n\n");
 
     console.log("\n=== HASIL .CEK ===\n" + report + "\n==================\n");
