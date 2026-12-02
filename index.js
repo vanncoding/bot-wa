@@ -61,23 +61,48 @@ function getTargetMedia(msg) {
 
 const commands = {
   async menu(sock, msg, jid) {
+    const p = CONFIG.PREFIX;
     const text = [
-      "*BOT WA TERMUX*",
+      "╭━━━「 *VANN BOT WA🤖💻* 」━━━",
+      "│ Halo! Pilih perintah di bawah",
+      "│ untuk mulai menggunakan bot.",
+      "╰━━━━━━━━━━━━━━━━━━━━━━",
       "",
-      "*Stiker & Media*",
-      `• *${CONFIG.PREFIX}sa [detik] [contain]* — Video jadi stiker bersuara (maks ${CONFIG.MAX_VIDEO_SECONDS}d)`,
-      `• *${CONFIG.PREFIX}s / ${CONFIG.PREFIX}sticker [contain]* — Gambar/video jadi stiker`,
-      `• *${CONFIG.PREFIX}toimg* — Reply stiker jadi gambar PNG`,
-      `• *${CONFIG.PREFIX}tomp3* — Video jadi audio MP3`,
+      "╭─「 *🎨 STIKER & MEDIA* 」",
+      `│ ▸ \`${p}sa\` — Video jadi stiker bersuara`,
+      `│ ▸ \`${p}s\` / \`${p}sticker\` — Foto/video jadi stiker`,
+      `│ ▸ \`${p}toimg\` — Stiker jadi gambar PNG`,
+      `│ ▸ \`${p}tomp3\` — Video jadi audio MP3`,
+      "╰──────────────────────",
       "",
-      "*Downloader*",
-      `• *${CONFIG.PREFIX}tt <link>* — Download video TikTok`,
-      `• *${CONFIG.PREFIX}ig <link>* — Download Reels/video Instagram`,
-      `• *${CONFIG.PREFIX}yt <link>* — Download video YouTube`,
-      `• *${CONFIG.PREFIX}ytmp3 <link>* — Download audio MP3 YouTube`,
+      "╭─「 *📥 DOWNLOADER* 」",
+      `│ ▸ \`${p}tt <link>\` — Video TikTok`,
+      `│ ▸ \`${p}ig <link>\` — Video / Reels IG`,
+      `│ ▸ \`${p}yt <link>\` — Video YouTube`,
+      `│ ▸ \`${p}ytmp3 <link>\` — Audio MP3 YouTube`,
+      "╰──────────────────────",
       "",
-      "*Utilitas*",
-      `• *${CONFIG.PREFIX}ping* — Cek respon bot`,
+      "╭─「 *⚙️ UTILITAS* 」",
+      `│ ▸ \`${p}menu\` — Daftar perintah & panduan`,
+      `│ ▸ \`${p}ping\` — Cek respon server bot`,
+      "╰──────────────────────",
+      "",
+      "╭─「 *📖 CARA PAKAI* 」",
+      "│ *1. Bikin Stiker*",
+      `│    Kirim foto/video pakai caption \`${p}s\``,
+      `│    atau \`${p}sa\`, bisa juga *reply* media`,
+      "│    yang sudah ada di chat.",
+      "│",
+      "│ *2. Opsi Tambahan Stiker*",
+      `│    • \`${p}sa 5\` → potong 5 detik pertama`,
+      `│    • \`${p}sa contain\` → ukuran utuh (no crop)`,
+      `│    • \`${p}sa 5 contain\` → gabung keduanya`,
+      `│    _(Maksimal durasi ${CONFIG.MAX_VIDEO_SECONDS} detik)_`,
+      "│",
+      "│ *3. Download Video / Audio*",
+      "│    Ketik perintah lalu tempel linknya.",
+      `│    Contoh: \`${p}tt https://vt.tiktok.com/...\``,
+      "╰──────────────────────",
     ].join("\n");
 
     await sock.sendMessage(jid, { text }, { quoted: msg });
@@ -87,32 +112,45 @@ const commands = {
     const start = Date.now();
     const sent = await sock.sendMessage(
       jid,
-      { text: "Pong..." },
+      { text: "📡 *Mengukur respon...*" },
       { quoted: msg },
     );
     const ms = Date.now() - start;
-    await sock.sendMessage(jid, { text: `Pong! *${ms} ms*`, edit: sent.key });
+    const text = [
+      "⚡ *VANN BOT WA🤖💻*",
+      `• Status: *Online*`,
+      `• Kecepatan: *${ms} ms*`,
+    ].join("\n");
+    await sock.sendMessage(jid, { text, edit: sent.key });
   },
 
   async s(sock, msg, jid, args) {
+    const p = CONFIG.PREFIX;
     const media = getTargetMedia(msg);
     if (!media || !["image", "video"].includes(media.type)) {
-      return sock.sendMessage(
-        jid,
-        { text: `Kirim atau reply gambar/video dengan *${CONFIG.PREFIX}s*` },
-        { quoted: msg },
-      );
+      const text = [
+        "⚠️ *Media tidak ditemukan!*",
+        `Kirim atau *reply* foto/video dengan perintah \`${p}s\``,
+        "",
+        `*Contoh:* \`${p}s\` atau \`${p}s contain\``,
+      ].join("\n");
+      return sock.sendMessage(jid, { text }, { quoted: msg });
     }
 
     const contain = args.includes("contain");
     const durArg = args.find((a) => /^\d+$/.test(a));
+    await sock.sendMessage(
+      jid,
+      { text: "⏳ *Sedang membuat stiker...*" },
+      { quoted: msg },
+    );
+
     const buffer = await downloadMediaMessage(
       media.raw,
       "buffer",
       {},
       { logger },
     );
-
     const sticker = await mediaToSticker(buffer, {
       isVideo: media.type === "video",
       duration: durArg ? Number(durArg) : CONFIG.MAX_VIDEO_SECONDS,
@@ -127,15 +165,19 @@ const commands = {
   },
 
   async sa(sock, msg, jid, args) {
+    const p = CONFIG.PREFIX;
     const media = getTargetMedia(msg);
     if (!media || media.type !== "video") {
-      return sock.sendMessage(
-        jid,
-        {
-          text: `Kirim atau reply video dengan *${CONFIG.PREFIX}sa* (contoh: *${CONFIG.PREFIX}sa 5 contain*)`,
-        },
-        { quoted: msg },
-      );
+      const text = [
+        "⚠️ *Video tidak ditemukan!*",
+        `Kirim atau *reply* video dengan perintah \`${p}sa\``,
+        "",
+        "*Contoh pemakaian:*",
+        `• \`${p}sa\` (otomatis maks ${CONFIG.MAX_VIDEO_SECONDS} detik)`,
+        `• \`${p}sa 5\` (ambil 5 detik pertama)`,
+        `• \`${p}sa contain\` (tanpa crop)`,
+      ].join("\n");
+      return sock.sendMessage(jid, { text }, { quoted: msg });
     }
 
     const contain = args.includes("contain");
@@ -144,7 +186,7 @@ const commands = {
 
     await sock.sendMessage(
       jid,
-      { text: "Memproses stiker..." },
+      { text: "🎵 *Sedang memproses stiker bersuara...*" },
       { quoted: msg },
     );
     const buffer = await downloadMediaMessage(
@@ -162,10 +204,18 @@ const commands = {
     if (!media || media.type !== "sticker") {
       return sock.sendMessage(
         jid,
-        { text: `Reply stiker dengan *${CONFIG.PREFIX}toimg*` },
+        {
+          text: `⚠️ *Reply stiker* yang mau diubah dengan \`${CONFIG.PREFIX}toimg\``,
+        },
         { quoted: msg },
       );
     }
+
+    await sock.sendMessage(
+      jid,
+      { text: "🖼️ *Mengubah stiker ke gambar...*" },
+      { quoted: msg },
+    );
     const buffer = await downloadMediaMessage(
       media.raw,
       "buffer",
@@ -173,7 +223,11 @@ const commands = {
       { logger },
     );
     const png = await webpToPng(buffer);
-    await sock.sendMessage(jid, { image: png }, { quoted: msg });
+    await sock.sendMessage(
+      jid,
+      { image: png, caption: "✅ *Berhasil diubah ke PNG!*" },
+      { quoted: msg },
+    );
   },
 
   async tomp3(sock, msg, jid) {
@@ -181,10 +235,18 @@ const commands = {
     if (!media || media.type !== "video") {
       return sock.sendMessage(
         jid,
-        { text: `Kirim atau reply video dengan *${CONFIG.PREFIX}tomp3*` },
+        {
+          text: `⚠️ Kirim atau *reply video* dengan \`${CONFIG.PREFIX}tomp3\``,
+        },
         { quoted: msg },
       );
     }
+
+    await sock.sendMessage(
+      jid,
+      { text: "🎧 *Mengambil audio MP3 dari video...*" },
+      { quoted: msg },
+    );
     const buffer = await downloadMediaMessage(
       media.raw,
       "buffer",
@@ -200,30 +262,46 @@ const commands = {
   },
 
   async tt(sock, msg, jid, args) {
-    return handleVideoDownload(sock, msg, jid, args[0], "tiktok", "TikTok");
+    return handleVideoDownload(
+      sock,
+      msg,
+      jid,
+      args[0],
+      "tiktok",
+      "TikTok",
+      "tt",
+    );
   },
 
   async ig(sock, msg, jid, args) {
-    return handleVideoDownload(sock, msg, jid, args[0], "ig", "Instagram");
+    return handleVideoDownload(
+      sock,
+      msg,
+      jid,
+      args[0],
+      "ig",
+      "Instagram",
+      "ig",
+    );
   },
 
   async yt(sock, msg, jid, args) {
-    return handleVideoDownload(sock, msg, jid, args[0], "yt", "YouTube");
+    return handleVideoDownload(sock, msg, jid, args[0], "yt", "YouTube", "yt");
   },
 
   async ytmp3(sock, msg, jid, args) {
     const url = args[0];
     if (!url || !validateUrl(url, "yt")) {
-      return sock.sendMessage(
-        jid,
-        { text: `Contoh: *${CONFIG.PREFIX}ytmp3 https://youtu.be/...*` },
-        { quoted: msg },
-      );
+      const text = [
+        "⚠️ *Link YouTube tidak valid!*",
+        `Contoh: \`${CONFIG.PREFIX}ytmp3 https://youtu.be/xxxxx\``,
+      ].join("\n");
+      return sock.sendMessage(jid, { text }, { quoted: msg });
     }
 
     await sock.sendMessage(
       jid,
-      { text: "Mengunduh audio..." },
+      { text: "🎧 *Mengunduh audio YouTube, tunggu sebentar...*" },
       { quoted: msg },
     );
     const audio = await downloadAudio(url);
@@ -235,24 +313,24 @@ const commands = {
   },
 };
 
-async function handleVideoDownload(sock, msg, jid, url, platform, label) {
+async function handleVideoDownload(sock, msg, jid, url, platform, label, cmd) {
   if (!url || !validateUrl(url, platform)) {
-    return sock.sendMessage(
-      jid,
-      { text: `Link ${label} tidak valid.` },
-      { quoted: msg },
-    );
+    const text = [
+      `⚠️ *Link ${label} tidak valid!*`,
+      `Contoh: \`${CONFIG.PREFIX}${cmd} <tempel link ${label}>\``,
+    ].join("\n");
+    return sock.sendMessage(jid, { text }, { quoted: msg });
   }
 
   await sock.sendMessage(
     jid,
-    { text: `Mengunduh video ${label}...` },
+    { text: `📥 *Mengunduh video ${label}, tunggu sebentar...*` },
     { quoted: msg },
   );
   const video = await downloadVideo(url);
   await sock.sendMessage(
     jid,
-    { video, caption: `Selesai (${label})` },
+    { video, caption: `✅ *Selesai!* Video ${label} — _VANN BOT WA🤖💻_` },
     { quoted: msg },
   );
 }
@@ -306,7 +384,7 @@ async function startBot(savedPhone = null) {
       }
 
       if (connection === "open") {
-        console.log("Bot WhatsApp tersambung!");
+        console.log("VANN BOT WA tersambung!");
       }
 
       if (connection === "close") {
@@ -344,7 +422,9 @@ async function startBot(savedPhone = null) {
       if (isProcessing) {
         await sock.sendMessage(
           jid,
-          { text: "Bot sedang memproses tugas lain, coba sebentar lagi." },
+          {
+            text: "⏳ *Antrean penuh:* Bot masih memproses permintaan lain, coba beberapa detik lagi ya.",
+          },
           { quoted: msg },
         );
         continue;
@@ -358,7 +438,7 @@ async function startBot(savedPhone = null) {
         await sock.sendMessage(
           jid,
           {
-            text: `Gagal menjalankan *${CONFIG.PREFIX}${cmdName}*: ${err.message}`,
+            text: `❌ *Gagal menjalankan \`${CONFIG.PREFIX}${cmdName}\`*\n_${err.message}_`,
           },
           { quoted: msg },
         );

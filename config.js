@@ -1,7 +1,7 @@
 export const CONFIG = {
   PREFIX: ".",
-  PACKNAME: "Bot WA Termux",
-  AUTHOR: "SoundSticker",
+  PACKNAME: "VANN BOT WA🤖💻",
+  AUTHOR: "Vann",
   MAX_VIDEO_SECONDS: 10,
   MAX_DOWNLOAD_MB: 50,
   USE_PAIRING_CODE: true,
