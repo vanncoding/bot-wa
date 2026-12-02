@@ -3,6 +3,7 @@ import makeWASocket, {
   DisconnectReason,
   downloadMediaMessage,
   fetchLatestBaileysVersion,
+  Browsers,
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
@@ -61,24 +62,22 @@ function getTargetMedia(msg) {
 const commands = {
   async menu(sock, msg, jid) {
     const text = [
-      "*🤖 BOT WA TERMUX*",
+      "*BOT WA TERMUX*",
       "",
-      "*🎨 Stiker & Media*",
+      "*Stiker & Media*",
       `• *${CONFIG.PREFIX}sa [detik] [contain]* — Video jadi stiker bersuara (maks ${CONFIG.MAX_VIDEO_SECONDS}d)`,
       `• *${CONFIG.PREFIX}s / ${CONFIG.PREFIX}sticker [contain]* — Gambar/video jadi stiker`,
       `• *${CONFIG.PREFIX}toimg* — Reply stiker jadi gambar PNG`,
       `• *${CONFIG.PREFIX}tomp3* — Video jadi audio MP3`,
       "",
-      "*📥 Downloader*",
+      "*Downloader*",
       `• *${CONFIG.PREFIX}tt <link>* — Download video TikTok`,
       `• *${CONFIG.PREFIX}ig <link>* — Download Reels/video Instagram`,
       `• *${CONFIG.PREFIX}yt <link>* — Download video YouTube`,
       `• *${CONFIG.PREFIX}ytmp3 <link>* — Download audio MP3 YouTube`,
       "",
-      "*⚙️ Utilitas*",
+      "*Utilitas*",
       `• *${CONFIG.PREFIX}ping* — Cek respon bot`,
-      "",
-      "_Tips: kirim media pakai caption command, atau reply media yang sudah ada._",
     ].join("\n");
 
     await sock.sendMessage(jid, { text }, { quoted: msg });
@@ -88,14 +87,11 @@ const commands = {
     const start = Date.now();
     const sent = await sock.sendMessage(
       jid,
-      { text: "Pong! Mengukur latency..." },
+      { text: "Pong..." },
       { quoted: msg },
     );
     const ms = Date.now() - start;
-    await sock.sendMessage(jid, {
-      text: `⚡ Pong! *${ms} ms*`,
-      edit: sent.key,
-    });
+    await sock.sendMessage(jid, { text: `Pong! *${ms} ms*`, edit: sent.key });
   },
 
   async s(sock, msg, jid, args) {
@@ -148,7 +144,7 @@ const commands = {
 
     await sock.sendMessage(
       jid,
-      { text: "⏳ Memproses stiker bersuara..." },
+      { text: "Memproses stiker..." },
       { quoted: msg },
     );
     const buffer = await downloadMediaMessage(
@@ -177,11 +173,7 @@ const commands = {
       { logger },
     );
     const png = await webpToPng(buffer);
-    await sock.sendMessage(
-      jid,
-      { image: png, caption: "Berhasil diubah ke gambar." },
-      { quoted: msg },
-    );
+    await sock.sendMessage(jid, { image: png }, { quoted: msg });
   },
 
   async tomp3(sock, msg, jid) {
@@ -231,7 +223,7 @@ const commands = {
 
     await sock.sendMessage(
       jid,
-      { text: "⏳ Mengunduh audio YouTube..." },
+      { text: "Mengunduh audio..." },
       { quoted: msg },
     );
     const audio = await downloadAudio(url);
@@ -247,73 +239,88 @@ async function handleVideoDownload(sock, msg, jid, url, platform, label) {
   if (!url || !validateUrl(url, platform)) {
     return sock.sendMessage(
       jid,
-      {
-        text: `Link ${label} tidak valid. Contoh: *${CONFIG.PREFIX}${platform === "tiktok" ? "tt" : platform} <link>*`,
-      },
+      { text: `Link ${label} tidak valid.` },
       { quoted: msg },
     );
   }
 
   await sock.sendMessage(
     jid,
-    { text: `⏳ Mengunduh video ${label}...` },
+    { text: `Mengunduh video ${label}...` },
     { quoted: msg },
   );
   const video = await downloadVideo(url);
   await sock.sendMessage(
     jid,
-    { video, caption: `✅ Selesai (${label})` },
+    { video, caption: `Selesai (${label})` },
     { quoted: msg },
   );
 }
 
-async function startBot() {
+async function startBot(savedPhone = null) {
   const { state, saveCreds } = await useMultiFileAuthState("./auth");
   const { version } = await fetchLatestBaileysVersion();
+
+  let cleanPhone = savedPhone;
+  if (CONFIG.USE_PAIRING_CODE && !state.creds.registered && !cleanPhone) {
+    const phone = await askQuestion("Masukkan nomor WA bot (format 628xxx): ");
+    cleanPhone = phone.replace(/[^0-9]/g, "");
+  }
 
   const sock = makeWASocket({
     version,
     auth: state,
     logger,
-    browser: ["TermuxBot", "Chrome", "1.0.0"],
+    browser: Browsers.ubuntu("Chrome"),
     printQRInTerminal: false,
   });
 
-  if (CONFIG.USE_PAIRING_CODE && !sock.authState.creds.registered) {
-    const phone = await askQuestion("Masukkan nomor WA bot (format 628xxx): ");
-    const cleanPhone = phone.replace(/[^0-9]/g, "");
-    setTimeout(async () => {
-      try {
-        const code = await sock.requestPairingCode(cleanPhone);
-        console.log(
-          `\n🔑 Pairing Code kamu: ${code}\nBuka WA > Perangkat Tertaut > Tautkan dengan nomor telepon.\n`,
-        );
-      } catch (err) {
-        console.error("Gagal meminta pairing code:", err.message);
-      }
-    }, 3000);
-  }
+  let pairingRequested = false;
 
   sock.ev.on("creds.update", saveCreds);
 
-  sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
-    if (qr && !CONFIG.USE_PAIRING_CODE) {
-      qrcode.generate(qr, { small: true });
-    }
+  sock.ev.on(
+    "connection.update",
+    async ({ connection, lastDisconnect, qr }) => {
+      if (
+        qr &&
+        CONFIG.USE_PAIRING_CODE &&
+        !state.creds.registered &&
+        !pairingRequested
+      ) {
+        pairingRequested = true;
+        try {
+          const code = await sock.requestPairingCode(cleanPhone);
+          const formatted = code?.match(/.{1,4}/g)?.join("-") || code;
+          console.log(`\nPairing Code: ${formatted}`);
+          console.log(
+            "Buka WA > Perangkat Tertaut > Tautkan dengan nomor telepon.\n",
+          );
+        } catch (err) {
+          console.error("Gagal meminta pairing code:", err.message);
+        }
+      }
 
-    if (connection === "open") {
-      console.log("✅ Bot WhatsApp tersambung!");
-    }
+      if (qr && !CONFIG.USE_PAIRING_CODE) {
+        qrcode.generate(qr, { small: true });
+      }
 
-    if (connection === "close") {
-      const statusCode = lastDisconnect?.error?.output?.statusCode;
-      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-      console.log(
-        `⚠️ Koneksi terputus (code: ${statusCode}). Reconnect: ${shouldReconnect}`,
-      );
-      if (shouldReconnect) startBot();
-    }
-  });
+      if (connection === "open") {
+        console.log("Bot WhatsApp tersambung!");
+      }
+
+      if (connection === "close") {
+        const statusCode = lastDisconnect?.error?.output?.statusCode;
+        const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+        console.log(
+          `Koneksi terputus (code: ${statusCode}). Reconnect: ${shouldReconnect}`,
+        );
+        if (shouldReconnect) {
+          setTimeout(() => startBot(cleanPhone), 2000);
+        }
+      }
+    },
+  );
 
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     if (type !== "notify") return;
@@ -337,7 +344,7 @@ async function startBot() {
       if (isProcessing) {
         await sock.sendMessage(
           jid,
-          { text: "⏳ Bot sedang memproses tugas lain, coba sebentar lagi." },
+          { text: "Bot sedang memproses tugas lain, coba sebentar lagi." },
           { quoted: msg },
         );
         continue;
@@ -351,7 +358,7 @@ async function startBot() {
         await sock.sendMessage(
           jid,
           {
-            text: `❌ Gagal menjalankan *${CONFIG.PREFIX}${cmdName}*: ${err.message}`,
+            text: `Gagal menjalankan *${CONFIG.PREFIX}${cmdName}*: ${err.message}`,
           },
           { quoted: msg },
         );
