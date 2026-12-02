@@ -4,6 +4,7 @@ import makeWASocket, {
   downloadMediaMessage,
   fetchLatestBaileysVersion,
   Browsers,
+  proto,
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
@@ -16,6 +17,45 @@ import { validateUrl, downloadVideo, downloadAudio } from "./lib/downloader.js";
 
 const logger = pino({ level: "silent" });
 let isProcessing = false;
+const recentMessages = new Map();
+
+function jsonReplacer(_key, val) {
+  if (val && val.type === "Buffer" && Array.isArray(val.data)) {
+    return `<Buffer ${val.data.length} bytes>`;
+  }
+  if (val instanceof Uint8Array) {
+    return `<Uint8Array ${val.length} bytes>`;
+  }
+  return val;
+}
+
+function inspectWebpChunks(buf) {
+  if (!buf || buf.length < 12) return { valid: false };
+  const riff = buf.subarray(0, 4).toString("ascii");
+  const webp = buf.subarray(8, 12).toString("ascii");
+  if (riff !== "RIFF" || webp !== "WEBP") {
+    return { valid: false, header: `${riff}/${webp}`, size: buf.length };
+  }
+
+  const chunks = [];
+  let exifText = null;
+  let offset = 12;
+  while (offset + 8 <= buf.length) {
+    const id = buf.subarray(offset, offset + 4).toString("ascii");
+    const size = buf.readUInt32LE(offset + 4);
+    chunks.push(`${id}(${size}B)`);
+    if (id === "EXIF" && offset + 8 + size <= buf.length) {
+      const raw = buf.subarray(offset + 8, offset + 8 + size).toString("utf8");
+      const jsonStart = raw.indexOf("{");
+      exifText =
+        jsonStart >= 0
+          ? raw.slice(jsonStart).replace(/\0+$/, "")
+          : raw.slice(0, 200);
+    }
+    offset += 8 + size + (size % 2);
+  }
+  return { valid: true, size: buf.length, chunks, exifText };
+}
 
 function askQuestion(prompt) {
   const rl = readline.createInterface({
@@ -122,6 +162,56 @@ const commands = {
       `• Kecepatan: *${ms} ms*`,
     ].join("\n");
     await sock.sendMessage(jid, { text, edit: sent.key });
+  },
+
+  async cek(sock, msg, jid) {
+    const ctx = msg.message?.extendedTextMessage?.contextInfo;
+    if (!ctx?.quotedMessage) {
+      return sock.sendMessage(
+        jid,
+        { text: "⚠️ Reply stiker bersuaranya dengan `.cek`" },
+        { quoted: msg },
+      );
+    }
+
+    const fullMsg = ctx.stanzaId ? recentMessages.get(ctx.stanzaId) : null;
+    const rawTarget = fullMsg?.message || ctx.quotedMessage;
+
+    const stickerFields = Object.keys(
+      proto?.Message?.StickerMessage?.prototype || {},
+    );
+    const msgTypes = Object.keys(proto?.Message?.prototype || {}).filter((k) =>
+      /sticker|audio|sound|music/i.test(k),
+    );
+
+    let webpInfo = "tidak ada / gagal diunduh";
+    try {
+      const dlTarget = fullMsg || { key: msg.key, message: ctx.quotedMessage };
+      const buf = await downloadMediaMessage(
+        dlTarget,
+        "buffer",
+        {},
+        { logger },
+      );
+      webpInfo = inspectWebpChunks(buf);
+    } catch (e) {
+      webpInfo = `error: ${e.message}`;
+    }
+
+    const report = [
+      `SOURCE: ${fullMsg ? "FULL_MSG" : "QUOTED_ONLY"}`,
+      `RAW_MESSAGE:\n${JSON.stringify(rawTarget, jsonReplacer, 2)}`,
+      `WEBP_INFO:\n${JSON.stringify(webpInfo, null, 2)}`,
+      `PROTO_STICKER_FIELDS:\n${JSON.stringify(stickerFields)}`,
+      `PROTO_MATCH_TYPES:\n${JSON.stringify(msgTypes)}`,
+    ].join("\n\n");
+
+    console.log("\n=== HASIL .CEK ===\n" + report + "\n==================\n");
+    await sock.sendMessage(
+      jid,
+      { text: report.slice(0, 4000) },
+      { quoted: msg },
+    );
   },
 
   async s(sock, msg, jid, args) {
@@ -405,6 +495,14 @@ async function startBot(savedPhone = null) {
 
     for (const msg of messages) {
       if (!msg.message || msg.key.remoteJid === "status@broadcast") continue;
+
+      if (msg.key?.id) {
+        recentMessages.set(msg.key.id, msg);
+        if (recentMessages.size > 50) {
+          const oldestKey = recentMessages.keys().next().value;
+          recentMessages.delete(oldestKey);
+        }
+      }
 
       const text = extractText(msg);
       if (!text.startsWith(CONFIG.PREFIX)) continue;
