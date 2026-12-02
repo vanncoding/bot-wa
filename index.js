@@ -19,11 +19,14 @@ import { validateUrl, downloadVideo, downloadAudio } from "./lib/downloader.js";
 const logger = pino({ level: "silent" });
 let isProcessing = false;
 const recentMessages = new Map();
-const rawProtoBytes = new WeakMap();
+const recentRawDecodes = [];
+let decodeHookCalls = 0;
+let decodeHookError = null;
 
 try {
   const origDecode = proto.Message.decode.bind(proto.Message);
   proto.Message.decode = function (reader, length) {
+    decodeHookCalls++;
     let raw = null;
     if (reader instanceof Uint8Array) {
       raw = Buffer.from(reader);
@@ -33,13 +36,22 @@ try {
       raw = Buffer.from(reader.buf.subarray(start, end));
     }
     const decoded = origDecode(reader, length);
-    if (raw && decoded && typeof decoded === "object") {
-      rawProtoBytes.set(decoded, raw);
+    if (raw && raw.length > 0) {
+      const keys = decoded
+        ? Object.keys(decoded).filter((k) => decoded[k] != null)
+        : [];
+      recentRawDecodes.push({
+        ts: Date.now(),
+        len: raw.length,
+        keys,
+        raw,
+      });
+      if (recentRawDecodes.length > 25) recentRawDecodes.shift();
     }
     return decoded;
   };
 } catch (e) {
-  console.error("Gagal pasang hook decode:", e.message);
+  decodeHookError = e.message;
 }
 
 function readVarint(buf, offset) {
@@ -77,7 +89,7 @@ function decodeRawProto(buf, depth = 0) {
 
     const field = Number(tagRes.value >> 3n);
     const wire = Number(tagRes.value & 7n);
-    if (field <= 0 || field > 536870911) return null;
+    if (field <= 0 || field > 10000) return null;
 
     let val;
     if (wire === 0) {
@@ -128,16 +140,6 @@ function decodeRawProto(buf, depth = 0) {
   }
 
   return count > 0 ? out : null;
-}
-
-function jsonReplacer(_key, val) {
-  if (val && val.type === "Buffer" && Array.isArray(val.data)) {
-    return `<Buffer ${val.data.length} bytes>`;
-  }
-  if (val instanceof Uint8Array) {
-    return `<Uint8Array ${val.length} bytes>`;
-  }
-  return val;
 }
 
 function askQuestion(prompt) {
@@ -268,22 +270,28 @@ const commands = {
       baileysVer = pkg.version;
     } catch {}
 
-    const fullMsg = ctx.stanzaId ? recentMessages.get(ctx.stanzaId) : null;
-    const fullRaw = fullMsg?.message
-      ? rawProtoBytes.get(fullMsg.message)
-      : null;
-    const quotedRaw = rawProtoBytes.get(ctx.quotedMessage) || null;
-    const targetRaw = fullRaw || quotedRaw;
+    const unknownDecodes = recentRawDecodes
+      .filter(
+        (d) =>
+          d.keys.length === 0 ||
+          (d.keys.length === 1 && d.keys[0] === "messageContextInfo"),
+      )
+      .slice(-2)
+      .map((d) => ({
+        len: d.len,
+        keys: d.keys,
+        wire: decodeRawProto(d.raw),
+      }));
 
-    const decodedWire = targetRaw ? decodeRawProto(targetRaw) : null;
+    const summary = recentRawDecodes.slice(-6).map((d) => ({
+      len: d.len,
+      keys: d.keys,
+    }));
 
     const report = [
-      `BAILEYS_VERSION: ${baileysVer}`,
-      `SOURCE: ${fullMsg ? "FULL_MSG" : "QUOTED_ONLY"}`,
-      `RAW_BYTES_LEN: full=${fullRaw?.length ?? 0}, quoted=${quotedRaw?.length ?? 0}`,
-      `STUB_TYPE: ${fullMsg?.messageStubType ?? "none"}`,
-      `QUOTED_DECODED:\n${JSON.stringify(ctx.quotedMessage, jsonReplacer, 2)}`,
-      `WIRE_PROTO:\n${JSON.stringify(decodedWire, null, 2)}`,
+      `BAILEYS: ${baileysVer} | HOOK_CALLS: ${decodeHookCalls} | HOOK_ERR: ${decodeHookError || "none"}`,
+      `RECENT_DECODES:\n${JSON.stringify(summary)}`,
+      `UNKNOWN_WIRE:\n${JSON.stringify(unknownDecodes, null, 2)}`,
     ].join("\n\n");
 
     console.log("\n=== HASIL .CEK ===\n" + report + "\n==================\n");
