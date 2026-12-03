@@ -362,6 +362,24 @@ const commands = {
     const durArg = args.find((a) => /^\d+$/.test(a));
     const duration = durArg ? Number(durArg) : CONFIG.MAX_VIDEO_SECONDS;
 
+    const soundOpts = {
+      duration,
+      contain,
+      wrap: args.includes("plain")
+        ? "plain"
+        : args.includes("wrapped")
+          ? "wrapped"
+          : undefined,
+      sidecar: args.includes("nosc")
+        ? "off"
+        : args.includes("next")
+          ? "next"
+          : args.includes("prev")
+            ? "prev"
+            : undefined,
+      forceSeparate: args.includes("separate"),
+    };
+
     await sock.sendMessage(
       jid,
       { text: "🎵 *Sedang memproses stiker bersuara...*" },
@@ -374,7 +392,16 @@ const commands = {
       { logger },
     );
 
-    await sendSoundSticker(sock, jid, buffer, msg, { duration, contain });
+    const result = await sendSoundSticker(sock, jid, buffer, msg, soundOpts);
+    if (result.mode === "fallback" && !soundOpts.forceSeparate) {
+      await sock.sendMessage(
+        jid,
+        {
+          text: `⚠️ Stiker bersuara asli gagal dikirim (${result.reason || "tidak diketahui"}), jadi dikirim stiker + VN terpisah.`,
+        },
+        { quoted: msg },
+      );
+    }
   },
 
   async toimg(sock, msg, jid) {
