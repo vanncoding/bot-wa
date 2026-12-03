@@ -1,12 +1,15 @@
 export const CONFIG = {
   PREFIX: ".",
+  OWNER: ["628xxxxxxxxxx"],
+  DEFAULT_MODE: "private",
+  NOTIF_NO_ACCESS: true,
   PACKNAME: "VANN BOT WA🤖💻",
   AUTHOR: "Vann",
   MAX_VIDEO_SECONDS: 15,
   MAX_AUDIO_SECONDS: 14.9,
   MAX_WEBP_BYTES: 1_000_000,
-  SOUND_WRAP: "wrapped", // "wrapped" | "plain"
-  SOUND_SIDECAR: "prev", // "prev" | "next" | "off"
+  SOUND_WRAP: "wrapped",
+  SOUND_SIDECAR: "prev",
   MAX_DOWNLOAD_MB: 50,
   USE_PAIRING_CODE: true,
   TEMP_DIR: "./temp",

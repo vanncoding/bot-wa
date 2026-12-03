@@ -16,6 +16,7 @@ Bot WhatsApp berbasis Baileys yang jalan di Termux. Bisa bikin stiker (termasuk 
 | `.ytmp3 <link>`   | Download audio YouTube         |
 | `.menu`           | Daftar perintah                |
 | `.ping`           | Cek bot hidup                  |
+| `.id`             | Lihat ID dan status akses kamu |
 
 Perintah stiker bisa dipakai dengan mengirim media berikut caption perintahnya, atau dengan reply ke media yang sudah ada.
 
@@ -65,17 +66,48 @@ Dan matikan penghematan baterai untuk Termux di pengaturan Android.
 
 Semua ada di `config.js`.
 
-| Nama                 | Isi                                         |
-| -------------------- | ------------------------------------------- |
-| `PREFIX`             | Awalan perintah                             |
-| `PACKNAME`, `AUTHOR` | Nama pack dan author stiker                 |
-| `MAX_VIDEO_SECONDS`  | Durasi maksimal video stiker                |
-| `MAX_AUDIO_SECONDS`  | Durasi maksimal audio stiker bersuara       |
-| `MAX_WEBP_BYTES`     | Batas ukuran stiker animasi                 |
-| `MAX_DOWNLOAD_MB`    | Batas ukuran download                       |
-| `USE_PAIRING_CODE`   | `true` pakai kode pairing, `false` pakai QR |
-| `SOUND_WRAP`         | `wrapped` atau `plain`                      |
-| `SOUND_SIDECAR`      | `prev`, `next`, atau `off`                  |
+| Nama                 | Isi                                                                       |
+| -------------------- | ------------------------------------------------------------------------- |
+| `PREFIX`             | Awalan perintah                                                           |
+| `OWNER`              | Nomor owner (format `628xxx`), boleh lebih dari satu                      |
+| `DEFAULT_MODE`       | `private` atau `public` (dipakai kalau belum pernah diatur lewat `.mode`) |
+| `NOTIF_NO_ACCESS`    | Kirim pemberitahuan "belum punya akses" di chat pribadi                   |
+| `PACKNAME`, `AUTHOR` | Nama pack dan author stiker                                               |
+| `MAX_VIDEO_SECONDS`  | Durasi maksimal video stiker                                              |
+| `MAX_AUDIO_SECONDS`  | Durasi maksimal audio stiker bersuara                                     |
+| `MAX_WEBP_BYTES`     | Batas ukuran stiker animasi                                               |
+| `MAX_DOWNLOAD_MB`    | Batas ukuran download                                                     |
+| `USE_PAIRING_CODE`   | `true` pakai kode pairing, `false` pakai QR                               |
+| `SOUND_WRAP`         | `wrapped` atau `plain`                                                    |
+| `SOUND_SIDECAR`      | `prev`, `next`, atau `off`                                                |
+
+## Akses bot
+
+Secara bawaan bot berjalan di mode `private`: yang boleh memakai hanya owner, orang yang diberi akses, dan anggota grup yang diberi akses. Selain itu bot diam saja (di chat pribadi bot membalas pemberitahuan sekali per 10 menit). Isi nomor owner di `OWNER` pada `config.js` sebelum menjalankan bot.
+
+Perintah berikut khusus owner:
+
+| Perintah                         | Fungsi                                         |
+| -------------------------------- | ---------------------------------------------- |
+| `.addakses`                      | Beri akses ke satu orang                       |
+| `.delakses`                      | Cabut akses satu orang                         |
+| `.addgrup`                       | Beri akses ke grup (jalankan di dalam grupnya) |
+| `.delgrup`                       | Cabut akses grup                               |
+| `.listakses`                     | Lihat mode, daftar orang, dan daftar grup      |
+| `.mode public` / `.mode private` | Buka untuk semua atau batasi                   |
+
+Orang yang diberi akses bisa memakai bot di chat pribadi maupun di grup mana pun. Anggota grup yang diberi akses bisa memakai bot hanya di grup itu.
+
+Cara menentukan orang untuk `.addakses` dan `.delakses`:
+
+- ketik nomornya: `.addakses 081234567890`
+- reply pesan orangnya
+- tag orangnya
+- kirim kontaknya dengan caption `.addakses`
+
+Daftar akses tersimpan di `data/access.json`.
+
+Kalau perintah owner ditolak padahal nomormu sudah di `OWNER`, ketik `.id`. WhatsApp kadang memakai ID khusus (`@lid`) selain nomor telepon, jadi tambahkan angka yang muncul di `.id` ke daftar `OWNER`.
 
 ## Stiker bersuara
 
@@ -129,8 +161,10 @@ config.js           pengaturan
 lib/media.js        konversi stiker, audio, gambar (ffmpeg)
 lib/downloader.js   download lewat yt-dlp
 lib/soundSticker.js pengiriman stiker bersuara
+lib/access.js       data dan pengecekan akses
+lib/accessCommands.js perintah owner untuk akses
 ```
 
 ## Catatan
 
-Baileys adalah library tidak resmi dan WhatsApp bisa memblokir nomor yang dipakai untuk bot. Sebaiknya pakai nomor cadangan. Jangan commit folder `auth` karena berisi sesi login.
+Baileys adalah library tidak resmi dan WhatsApp bisa memblokir nomor yang dipakai untuk bot. Sebaiknya pakai nomor cadangan. Jangan commit folder `auth` karena berisi sesi login, dan tambahkan `data/` ke `.gitignore` karena berisi daftar nomor.

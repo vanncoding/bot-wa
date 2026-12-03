@@ -15,10 +15,22 @@ import { CONFIG } from "./config.js";
 import { mediaToSticker, videoToMp3, webpToPng } from "./lib/media.js";
 import { sendSoundSticker } from "./lib/soundSticker.js";
 import { validateUrl, downloadVideo, downloadAudio } from "./lib/downloader.js";
+import { hasAccess, isOwner, notifyNoAccess } from "./lib/access.js";
+import { accessCommands, OWNER_ONLY } from "./lib/accessCommands.js";
 
 const logger = pino({ level: "silent" });
 let isProcessing = false;
 const recentMessages = new Map();
+const handledIds = new Set();
+const BOOT_TS = Math.floor(Date.now() / 1000);
+let reconnectTimer = null;
+
+function msgTime(ts) {
+  if (ts == null) return 0;
+  if (typeof ts === "number") return ts;
+  if (typeof ts.toNumber === "function") return ts.toNumber();
+  return Number(ts.low ?? ts) || 0;
+}
 const recentRawDecodes = [];
 let decodeHookCalls = 0;
 let decodeHookError = null;
@@ -185,6 +197,7 @@ function getTargetMedia(msg) {
 }
 
 const commands = {
+  ...accessCommands,
   async menu(sock, msg, jid) {
     const p = CONFIG.PREFIX;
     const text = [
@@ -210,6 +223,7 @@ const commands = {
       "╭─「 *⚙️ UTILITAS* 」",
       `│ ▸ \`${p}menu\` — Daftar perintah & panduan`,
       `│ ▸ \`${p}ping\` — Cek respon server bot`,
+      `│ ▸ \`${p}id\` — Lihat ID & status akses kamu`,
       "╰──────────────────────",
       "",
       "╭─「 *📖 CARA PAKAI* 」",
@@ -598,8 +612,18 @@ async function startBot(savedPhone = null) {
         console.log(
           `Koneksi terputus (code: ${statusCode}). Reconnect: ${shouldReconnect}`,
         );
+        if (statusCode === DisconnectReason.connectionReplaced) {
+          console.log(
+            "Sesi dipakai di tempat lain. Pastikan hanya ada 1 bot yang jalan.",
+          );
+          return;
+        }
         if (shouldReconnect) {
-          setTimeout(() => startBot(cleanPhone), 2000);
+          try {
+            sock.ev.removeAllListeners("messages.upsert");
+          } catch {}
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(() => startBot(cleanPhone), 2000);
         }
       }
     },
@@ -610,6 +634,19 @@ async function startBot(savedPhone = null) {
 
     for (const msg of messages) {
       if (!msg.message || msg.key.remoteJid === "status@broadcast") continue;
+
+      const msgId = msg.key?.id;
+      if (msgId) {
+        if (handledIds.has(msgId)) continue;
+        handledIds.add(msgId);
+        if (handledIds.size > 1000) {
+          handledIds.delete(handledIds.values().next().value);
+        }
+      }
+
+      const sentAt = msgTime(msg.messageTimestamp);
+      const now = Math.floor(Date.now() / 1000);
+      if (sentAt && (sentAt < BOOT_TS - 15 || now - sentAt > 180)) continue;
 
       if (msg.key?.id) {
         recentMessages.set(msg.key.id, msg);
@@ -631,6 +668,20 @@ async function startBot(savedPhone = null) {
       if (!handler) continue;
 
       const jid = msg.key.remoteJid;
+
+      if (cmdName !== "id" && !hasAccess(msg)) {
+        await notifyNoAccess(sock, msg, jid);
+        continue;
+      }
+
+      if (OWNER_ONLY.has(cmdName) && !isOwner(msg)) {
+        await sock.sendMessage(
+          jid,
+          { text: "⚠️ Perintah ini khusus owner." },
+          { quoted: msg },
+        );
+        continue;
+      }
 
       if (isProcessing) {
         await sock.sendMessage(
