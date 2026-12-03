@@ -24,6 +24,24 @@ const recentMessages = new Map();
 const handledIds = new Set();
 const BOOT_TS = Math.floor(Date.now() / 1000);
 let reconnectTimer = null;
+const sentCache = new Map();
+
+function rememberSent(id, message) {
+  if (!id || !message) return;
+  sentCache.set(id, message);
+  if (sentCache.size > 300) sentCache.delete(sentCache.keys().next().value);
+}
+
+function withTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("Proses terlalu lama, dibatalkan.")),
+      ms,
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 function msgTime(ts) {
   if (ts == null) return 0;
@@ -570,7 +588,22 @@ async function startBot(savedPhone = null) {
     logger,
     browser: Browsers.ubuntu("Chrome"),
     printQRInTerminal: false,
+    getMessage: async (key) =>
+      sentCache.get(key.id) || recentMessages.get(key.id)?.message || undefined,
   });
+
+  const rawSend = sock.sendMessage.bind(sock);
+  sock.sendMessage = async (...args) => {
+    const sent = await rawSend(...args);
+    rememberSent(sent?.key?.id, sent?.message);
+    return sent;
+  };
+
+  const rawRelay = sock.relayMessage.bind(sock);
+  sock.relayMessage = async (jid, message, opts) => {
+    rememberSent(opts?.messageId, message);
+    return rawRelay(jid, message, opts);
+  };
 
   let pairingRequested = false;
 
@@ -696,7 +729,7 @@ async function startBot(savedPhone = null) {
 
       isProcessing = true;
       try {
-        await handler(sock, msg, jid, args);
+        await withTimeout(handler(sock, msg, jid, args), 240000);
       } catch (err) {
         console.error(`[ERROR .${cmdName}]`, err);
         await sock.sendMessage(
