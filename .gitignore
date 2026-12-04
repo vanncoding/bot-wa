@@ -3,3 +3,5 @@ auth/
 temp/
 *.log
 .env
+data/
+coookies.txt
