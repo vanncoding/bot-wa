@@ -32,6 +32,7 @@ export const CONFIG = {
   PROFILE_STATUS: false,
   PROFILE_STATUS_ON: "🟢 Bot aktif • ketik .menu",
   PROFILE_STATUS_OFF: "🔴 Bot sedang offline",
+  DEVICE_PROFILE: "ubuntu",
   USE_PAIRING_CODE: true,
   TEMP_DIR: "./temp",
 };

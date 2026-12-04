@@ -2,7 +2,6 @@ import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
-  Browsers,
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
@@ -14,6 +13,7 @@ import { setCommands } from "./lib/registry.js";
 import { recentMessages, remember } from "./lib/store.js";
 import { cleanTemp, startCleaner } from "./lib/system.js";
 import { extractText } from "./lib/util.js";
+import { pickBrowser } from "./lib/device.js";
 import { handleRevoke, handleViewOnce } from "./lib/antidelete.js";
 import {
   setSock,
@@ -223,11 +223,14 @@ async function startBot(savedPhone = null) {
     cleanPhone = phone.replace(/[^0-9]/g, "");
   }
 
+  const browser = pickBrowser();
+  console.log(`Profil perangkat: ${CONFIG.DEVICE_PROFILE || "ubuntu"} ${JSON.stringify(browser)}`);
+
   const sock = makeWASocket({
     version,
     auth: state,
     logger,
-    browser: Browsers.ubuntu("Chrome"),
+    browser,
     printQRInTerminal: false,
     getMessage: async (key) =>
       sentCache.get(key.id) || recentMessages.get(key.id)?.message || undefined,

@@ -100,6 +100,7 @@ Semua ada di `config.js`.
 | `TIMEZONE` | Zona waktu untuk reset kuota harian |
 | `NOTIFY_OWNER` | Kirim notifikasi status bot ke nomor owner |
 | `WARN_RAM_FREE_PERCENT`, `WARN_RSS_MB`, `WARN_TEMP_MB` | Batas peringatan RAM HP, RAM bot, dan folder temp |
+| `DEVICE_PROFILE` | `ubuntu` (perangkat desktop, bawaan) atau `android` (lihat bagian foto sekali-lihat) |
 | `HEARTBEAT_URL`, `HEARTBEAT_MIN` | Alamat untuk ping berkala ke layanan pemantau (kosongkan kalau tidak dipakai) |
 | `PROFILE_STATUS` | Ubah info (About) akun bot jadi aktif/offline otomatis (lihat catatan di bawah) |
 | `COOKIES_FILE` | File cookies (format Netscape) untuk konten yang butuh login, opsional |
@@ -163,7 +164,22 @@ Kalau bot mati total (HP mati, Termux tertutup, internet putus), bot tidak bisa 
 
 `PROFILE_STATUS: true` mengubah info (About) akun bot menjadi "aktif" saat menyala dan "offline" saat dimatikan secara normal. Jangan dinyalakan kalau bot berjalan di nomor pribadimu, karena info akunmu ikut berubah.
 
-## Masalah umum
+## Foto sekali-lihat tidak muncul
+
+Kalau `.antiviewonce` atau `.vv` hanya menjawab bahwa pesannya kosong, artinya WhatsApp tidak mengirim isi media sekali-lihat ke bot. Itu terjadi kalau bot tertaut sebagai perangkat desktop atau browser (profil `ubuntu`, bawaan), sama seperti WhatsApp Web yang tidak bisa membuka foto sekali-lihat.
+
+Dari laporan di repo Baileys, yang menentukan adalah identitas perangkat yang dikirim bot saat **menautkan**. Pada pengujian di laporan itu, identitas desktop menghasilkan amplop kosong dan identitas Android menghasilkan media utuh. Beberapa fork Baileys menulis hal yang sama (WhatsApp hanya mengirim media sekali-lihat ke perangkat tertaut Android). Ini bukan dokumentasi resmi WhatsApp dan hasilnya bisa berbeda per akun.
+
+Cara mencoba (disarankan di cabang terpisah supaya bot yang sudah jalan tetap aman):
+
+1. `git checkout -b perangkat-android`
+2. Pakai Baileys 7: `npm install @whiskeysockets/baileys@7.0.0-rc14`. Versi 6.7 selalu mengirim identitas web, jadi tidak ada gunanya mengubah profil di versi itu.
+3. Di `config.js`, ubah `DEVICE_PROFILE` menjadi `"android"`.
+4. Di WhatsApp, buka Perangkat tertaut dan keluarkan perangkat bot yang lama.
+5. Di Termux: `pkill -9 -f node`, `rm -rf auth`, `node index.js`, lalu tautkan ulang dengan kode pairing.
+6. Cek dengan `.device`, lalu minta orang lain mengirim foto sekali-lihat ke grup yang `.antiviewonce`-nya sudah menyala.
+
+Kalau pairing gagal atau tidak ada kode yang muncul, kembalikan `DEVICE_PROFILE` ke `"ubuntu"` dan ke Baileys 6.7 (`git checkout main && npm install`), lalu tautkan ulang. Akun WhatsApp Business bisa menolak identitas Android biasa.
 
 **`Menunggu pesan ini...` di WhatsApp**
 Sesi enkripsi tidak sinkron. Keluarkan perangkat bot di WhatsApp (Perangkat tertaut), lalu:
