@@ -6,24 +6,24 @@ Bot WhatsApp berbasis Baileys yang jalan di Termux. Bisa bikin stiker (termasuk 
 
 Ketik `.menu` di chat untuk melihat daftar lengkap, `.menu play` untuk cara pakai satu perintah, dan `.panduan` untuk panduan singkat. Awalan `!` juga bisa dipakai (misalnya `!d pamit tulus`).
 
-| Perintah                   | Fungsi                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------- |
-| `.s`                       | Foto atau video jadi stiker                                                           |
-| `.sa`                      | Video jadi stiker bersuara                                                            |
-| `.smeme atas\|bawah`       | Stiker dengan teks meme (foto atau video)                                             |
-| `.brat teks`               | Teks jadi stiker gaya brat                                                            |
-| `.take pack\|author`       | Ganti nama pack stiker (reply stiker)                                                 |
-| `.toimg`                   | Stiker jadi gambar PNG                                                                |
-| `.tomp3`                   | Video jadi audio MP3                                                                  |
-| `.play judul artis`        | Cari lagu dan kirim sebagai MP3 (alias `.d`)                                          |
-| `.dl link`                 | Download otomatis dari TikTok, Instagram, YouTube, Facebook, X, Pinterest, SoundCloud |
-| `.tt` `.ig` `.yt` `.ytmp3` | Download khusus per platform                                                          |
-| `.ocr`                     | Baca teks dari gambar                                                                 |
-| `.qr teks`                 | Bikin QR code                                                                         |
-| `.kalkulator hitungan`     | Hitung (`+ - * / ^ %` dan kurung)                                                     |
-| `.limit`                   | Cek sisa kuota download hari ini                                                      |
-| `.id`                      | Lihat ID dan status akses kamu                                                        |
-| `.ping`                    | Cek bot hidup                                                                         |
+| Perintah | Fungsi |
+| --- | --- |
+| `.s` | Foto atau video jadi stiker |
+| `.sa` | Video jadi stiker bersuara |
+| `.smeme atas\|bawah` | Stiker dengan teks meme (foto atau video) |
+| `.brat teks` | Teks jadi stiker gaya brat |
+| `.take pack\|author` | Ganti nama pack stiker (reply stiker) |
+| `.toimg` | Stiker jadi gambar PNG |
+| `.tomp3` | Video jadi audio MP3 |
+| `.play judul artis` | Cari lagu dan kirim sebagai MP3 (alias `.d`) |
+| `.dl link` | Download otomatis dari TikTok, Instagram, YouTube, Facebook, X, Pinterest, SoundCloud |
+| `.tt` `.ig` `.yt` `.ytmp3` | Download khusus per platform |
+| `.ocr` | Baca teks dari gambar |
+| `.qr teks` | Bikin QR code |
+| `.kalkulator hitungan` | Hitung (`+ - * / ^ %` dan kurung) |
+| `.limit` | Cek sisa kuota download hari ini |
+| `.id` | Lihat ID dan status akses kamu |
+| `.ping` | Cek bot hidup |
 
 Opsi tambahan stiker: `.s 5` (5 detik pertama), `.s contain` (tanpa crop), `.brat putih teks` (latar putih).
 
@@ -31,18 +31,20 @@ Opsi tambahan stiker: `.s 5` (5 detik pertama), `.s contain` (tanpa crop), `.bra
 
 Hanya owner dan orang yang diberi akses admin. Ketik `.menuadmin` untuk melihat semuanya lengkap dengan contoh, jadi tidak perlu dihafal.
 
-| Perintah                       | Fungsi                                                   |
-| ------------------------------ | -------------------------------------------------------- |
-| `.addakses` / `.delakses`      | Beri atau cabut akses satu orang                         |
-| `.addgrup` / `.delgrup`        | Beri atau cabut akses satu grup (jalankan di dalam grup) |
-| `.listakses`                   | Lihat daftar akses                                       |
-| `.ban` / `.unban` / `.banlist` | Blokir orang dari bot                                    |
-| `.antidelete on/off`           | Tampilkan pesan yang dihapus di chat ini                 |
-| `.vv`                          | Buka foto/video sekali-lihat (reply pesannya)            |
-| `.status`                      | Lihat RAM, uptime, antrean, ukuran folder temp           |
-| `.clean`                       | Bersihkan file sementara sekarang                        |
+| Perintah | Fungsi |
+| --- | --- |
+| `.addakses` / `.delakses` | Beri atau cabut akses satu orang |
+| `.addgrup` / `.delgrup` | Beri atau cabut akses satu grup (jalankan di dalam grup) |
+| `.listakses` | Lihat daftar akses |
+| `.ban` / `.unban` / `.banlist` | Blokir orang dari bot |
+| `.antidelete on/off` | Tampilkan ulang pesan yang dihapus di chat ini |
+| `.antiviewonce on/off` | Tampilkan otomatis foto/video sekali-lihat di chat ini |
+| `.vv` | Buka satu foto/video sekali-lihat secara manual (reply pesannya) |
+| `.maintenance on/off` | Mode perbaikan: bot menolak perintah pengguna dengan pesan khusus |
+| `.status` | Lihat RAM, uptime, antrean, ukuran folder temp |
+| `.clean` | Bersihkan file sementara sekarang |
 
-Khusus owner: `.addadmin`, `.deladmin`, `.listadmin`, `.mode public/private`.
+Khusus owner: `.addadmin`, `.deladmin`, `.listadmin`, `.mode public/private`, dan versi semua chat untuk antidelete dan antiviewonce (`.antidelete semua on`).
 
 Cara menentukan orang untuk perintah akses, admin, dan ban: ketik nomornya (`08123456789`), reply pesannya, tag orangnya, atau kirim kontaknya dengan caption perintah.
 
@@ -78,27 +80,31 @@ Supaya bot tidak mati saat layar HP terkunci, jalankan `termux-wake-lock` dan ma
 
 Semua ada di `config.js`.
 
-| Nama                                     | Isi                                                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| `BOT_NAME`                               | Nama bot di menu                                                                      |
-| `OWNER`                                  | Nomor owner (format `628xxx`), boleh lebih dari satu                                  |
-| `PREFIX`, `PREFIXES`                     | Awalan untuk tampilan menu, dan daftar awalan yang dikenali                           |
-| `DEFAULT_MODE`                           | `private` atau `public` (dipakai sebelum pernah diatur lewat `.mode`)                 |
-| `NOTIF_NO_ACCESS`                        | Kirim pemberitahuan "belum punya akses" di chat pribadi                               |
-| `PACKNAME`, `AUTHOR`                     | Nama pack dan author stiker                                                           |
-| `MAX_VIDEO_SECONDS`, `MAX_AUDIO_SECONDS` | Durasi maksimal video dan audio stiker                                                |
-| `MAX_WEBP_BYTES`                         | Batas ukuran stiker animasi                                                           |
-| `SOUND_WRAP`, `SOUND_SIDECAR`            | Pengaturan stiker bersuara (lihat bagian bawah)                                       |
-| `MAX_DOWNLOAD_MB`                        | Batas ukuran download                                                                 |
-| `MAX_PLAY_MINUTES`                       | Durasi maksimal lagu untuk `.play`                                                    |
-| `DAILY_LIMIT`                            | Kuota download per orang per hari (`0` = tanpa batas). Owner dan admin tidak dibatasi |
-| `QUEUE_MAX`, `USER_QUEUE_MAX`            | Panjang antrean maksimal, dan jumlah permintaan yang boleh antre per orang            |
-| `JOB_TIMEOUT_SEC`                        | Batas waktu satu proses                                                               |
-| `TEMP_MAX_AGE_MIN`, `CLEAN_INTERVAL_MIN` | Umur file temp sebelum dihapus, dan jarak pembersihan otomatis                        |
-| `TIMEZONE`                               | Zona waktu untuk reset kuota harian                                                   |
-| `COOKIES_FILE`                           | File cookies (format Netscape) untuk konten yang butuh login, opsional                |
-| `FONT_FILE`                              | Font untuk `.brat` dan `.smeme`, opsional                                             |
-| `USE_PAIRING_CODE`                       | `true` pakai kode pairing, `false` pakai QR                                           |
+| Nama | Isi |
+| --- | --- |
+| `BOT_NAME` | Nama bot di menu |
+| `OWNER` | Nomor owner (format `628xxx`), boleh lebih dari satu |
+| `PREFIX`, `PREFIXES` | Awalan untuk tampilan menu, dan daftar awalan yang dikenali |
+| `DEFAULT_MODE` | `private` atau `public` (dipakai sebelum pernah diatur lewat `.mode`) |
+| `NOTIF_NO_ACCESS` | Kirim pemberitahuan "belum punya akses" di chat pribadi |
+| `PACKNAME`, `AUTHOR` | Nama pack dan author stiker |
+| `MAX_VIDEO_SECONDS`, `MAX_AUDIO_SECONDS` | Durasi maksimal video dan audio stiker |
+| `MAX_WEBP_BYTES` | Batas ukuran stiker animasi |
+| `SOUND_WRAP`, `SOUND_SIDECAR` | Pengaturan stiker bersuara (lihat bagian bawah) |
+| `MAX_DOWNLOAD_MB` | Batas ukuran download |
+| `MAX_PLAY_MINUTES` | Durasi maksimal lagu untuk `.play` |
+| `DAILY_LIMIT` | Kuota download per orang per hari (`0` = tanpa batas). Owner dan admin tidak dibatasi |
+| `QUEUE_MAX`, `USER_QUEUE_MAX` | Panjang antrean maksimal, dan jumlah permintaan yang boleh antre per orang |
+| `JOB_TIMEOUT_SEC` | Batas waktu satu proses |
+| `TEMP_MAX_AGE_MIN`, `CLEAN_INTERVAL_MIN` | Umur file temp sebelum dihapus, dan jarak pembersihan otomatis |
+| `TIMEZONE` | Zona waktu untuk reset kuota harian |
+| `NOTIFY_OWNER` | Kirim notifikasi status bot ke nomor owner |
+| `WARN_RAM_FREE_PERCENT`, `WARN_RSS_MB`, `WARN_TEMP_MB` | Batas peringatan RAM HP, RAM bot, dan folder temp |
+| `HEARTBEAT_URL`, `HEARTBEAT_MIN` | Alamat untuk ping berkala ke layanan pemantau (kosongkan kalau tidak dipakai) |
+| `PROFILE_STATUS` | Ubah info (About) akun bot jadi aktif/offline otomatis (lihat catatan di bawah) |
+| `COOKIES_FILE` | File cookies (format Netscape) untuk konten yang butuh login, opsional |
+| `FONT_FILE` | Font untuk `.brat` dan `.smeme`, opsional |
+| `USE_PAIRING_CODE` | `true` pakai kode pairing, `false` pakai QR |
 
 ## Akses bot
 
@@ -133,9 +139,29 @@ Opsi yang berhasil bisa dijadikan default lewat `SOUND_WRAP` dan `SOUND_SIDECAR`
 
 Bot mencari font otomatis (di Android biasanya ada di `/system/fonts`). Kalau muncul pesan font tidak ditemukan, taruh satu file font `.ttf` di `assets/font.ttf`. Pakai nama file tanpa spasi.
 
-## Antidelete dan sekali-lihat
+## Pesan dihapus dan foto/video sekali-lihat
 
-Dua fitur ini hanya untuk admin dan mati secara bawaan. `.antidelete on` dinyalakan per chat dan hanya bisa menampilkan pesan yang masuk saat bot sedang aktif. `.vv` bekerja kalau WhatsApp mengirim media sekali-lihat ke bot, dan itu tidak selalu terjadi. Karena menyangkut privasi, sebaiknya beri tahu anggota grup kalau antidelete diaktifkan.
+Dua fitur ini hanya bisa diatur admin dan mati secara bawaan.
+
+- `.antidelete on` menampilkan ulang pesan yang dihapus di chat itu. Hanya pesan yang masuk saat bot sedang aktif yang bisa ditampilkan.
+- `.antiviewonce on` menampilkan otomatis foto/video sekali-lihat yang dikirim di chat itu. Tidak dijamin berhasil karena WhatsApp tidak selalu mengirim media sekali-lihat ke bot. Untuk satu pesan saja, reply pesannya dengan `.vv`.
+- Owner bisa menyalakannya untuk semua chat sekaligus: `.antidelete semua on`, `.antiviewonce semua on`.
+- Status kedua fitur selalu terlihat oleh semua orang di bagian "Status di chat ini" pada `.menu`. Beri tahu anggota grup kalau fitur ini dinyalakan, karena menyangkut privasi mereka.
+
+## Notifikasi dan status bot
+
+Nomor di `OWNER` otomatis mendapat pesan dari bot untuk:
+
+- bot menyala, dan bot tersambung kembali setelah putus lebih dari satu menit
+- bot dimatikan dengan Ctrl+C atau `kill` (bot yang di-kill paksa atau mati karena HP mati tidak bisa memberi kabar)
+- error yang tidak tertangani (maksimal sekali per jam untuk error yang sama)
+- peringatan RAM HP menipis, RAM bot terlalu besar, atau folder temp membengkak (maksimal sekali per jam)
+
+Untuk pengguna, ada mode perbaikan: `.maintenance on Update dulu, balik jam 8` membuat bot menjawab pesan itu ke siapa pun yang mencoba memakai bot (maksimal sekali per 5 menit per chat). Owner dan admin tetap bisa memakai bot. Matikan dengan `.maintenance off`. Statusnya juga tampil di `.menu` dan `.status`.
+
+Kalau bot mati total (HP mati, Termux tertutup, internet putus), bot tidak bisa mengabari sendiri. Untuk itu isi `HEARTBEAT_URL` dengan alamat ping dari layanan pemantau (misalnya healthchecks.io atau Uptime Kuma). Bot mengirim ping tiap `HEARTBEAT_MIN` menit, dan layanan itulah yang memberi peringatan ke email atau Telegram kalau ping berhenti.
+
+`PROFILE_STATUS: true` mengubah info (About) akun bot menjadi "aktif" saat menyala dan "offline" saat dimatikan secara normal. Jangan dinyalakan kalau bot berjalan di nomor pribadimu, karena info akunmu ikut berubah.
 
 ## Masalah umum
 
@@ -173,7 +199,8 @@ lib/media.js          konversi stiker, audio, gambar (ffmpeg)
 lib/textSticker.js    stiker brat dan meme
 lib/soundSticker.js   pengiriman stiker bersuara
 lib/downloader.js     download lewat yt-dlp
-lib/antidelete.js     tampilkan pesan yang dihapus
+lib/antidelete.js     tampilkan pesan dihapus dan media sekali-lihat
+lib/notify.js         notifikasi status ke owner dan pemantauan sumber daya
 ```
 
 ## Catatan

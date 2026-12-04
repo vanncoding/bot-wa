@@ -14,8 +14,16 @@ import { setCommands } from "./lib/registry.js";
 import { recentMessages, remember } from "./lib/store.js";
 import { cleanTemp, startCleaner } from "./lib/system.js";
 import { extractText } from "./lib/util.js";
-import { handleRevoke } from "./lib/antidelete.js";
+import { handleRevoke, handleViewOnce } from "./lib/antidelete.js";
 import {
+  setSock,
+  markOpen,
+  markDown,
+  installProcessHooks,
+  startMonitors,
+} from "./lib/notify.js";
+import {
+  state as accessState,
   hasAccess,
   isOwner,
   isAdmin,
@@ -55,6 +63,7 @@ const handledIds = new Set();
 const sentCache = new Map();
 const BOOT_TS = Math.floor(Date.now() / 1000);
 let reconnectTimer = null;
+const maintenanceNotified = new Map();
 
 function rememberSent(id, message) {
   if (!id || !message) return;
@@ -141,6 +150,7 @@ async function handleMessage(sock, msg) {
   remember(msg);
 
   if (await handleRevoke(sock, msg)) return;
+  await handleViewOnce(sock, msg).catch((err) => console.error("[viewonce]", err));
 
   const text = extractText(msg);
   const prefix = CONFIG.PREFIXES.find((p) => text.startsWith(p));
@@ -156,6 +166,19 @@ async function handleMessage(sock, msg) {
 
   if (!cmd.open && !hasAccess(msg)) {
     await notifyNoAccess(sock, msg, jid);
+    return;
+  }
+
+  if (accessState.maintenance?.on && !cmd.open && !isAdmin(msg)) {
+    const last = maintenanceNotified.get(jid) || 0;
+    if (Date.now() - last > 5 * 60_000) {
+      maintenanceNotified.set(jid, Date.now());
+      await sock.sendMessage(
+        jid,
+        { text: `🛠 ${accessState.maintenance.text || "Bot sedang dalam perbaikan, coba lagi nanti."}` },
+        { quoted: msg },
+      );
+    }
     return;
   }
 
@@ -210,6 +233,8 @@ async function startBot(savedPhone = null) {
       sentCache.get(key.id) || recentMessages.get(key.id)?.message || undefined,
   });
 
+  setSock(sock);
+
   const rawSend = sock.sendMessage.bind(sock);
   sock.sendMessage = async (...args) => {
     const sent = await rawSend(...args);
@@ -246,12 +271,14 @@ async function startBot(savedPhone = null) {
 
     if (connection === "open") {
       console.log(`${CONFIG.BOT_NAME} tersambung!`);
+      markOpen().catch((err) => console.error("[notify]", err));
     }
 
     if (connection === "close") {
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
       console.log(`Koneksi terputus (code: ${statusCode}). Reconnect: ${shouldReconnect}`);
+      markDown();
 
       if (statusCode === DisconnectReason.connectionReplaced) {
         console.log("Sesi dipakai di tempat lain. Pastikan hanya ada 1 bot yang jalan.");
@@ -282,4 +309,6 @@ async function startBot(savedPhone = null) {
 await ensureTempDir();
 await cleanTemp(0);
 startCleaner();
+installProcessHooks();
+startMonitors();
 startBot();
