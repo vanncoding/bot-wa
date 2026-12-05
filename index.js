@@ -15,8 +15,14 @@ import { cleanTemp, startCleaner } from "./lib/system.js";
 import { extractText } from "./lib/util.js";
 import { pickBrowser } from "./lib/device.js";
 import { handleRevoke, handleViewOnce } from "./lib/antidelete.js";
+import { handleAntiLink } from "./lib/antilink.js";
+import { handleParticipants } from "./lib/welcome.js";
+import { getMeta, isGroupAdminMsg, isBotAdmin } from "./lib/groups.js";
+import { countCommand } from "./lib/stats.js";
+import { startReminderLoop } from "./lib/reminders.js";
 import {
   setSock,
+  getSock,
   markOpen,
   markDown,
   installProcessHooks,
@@ -36,22 +42,34 @@ import { downloadCommands } from "./lib/cmd/download.js";
 import { toolCommands } from "./lib/cmd/tools.js";
 import { adminCommands } from "./lib/cmd/admin.js";
 import { menuCommands } from "./lib/cmd/menu.js";
+import { groupCommands } from "./lib/cmd/group.js";
+import { utilityCommands } from "./lib/cmd/utility.js";
+import { onlineCommands } from "./lib/cmd/online.js";
+import { mediaCommands } from "./lib/cmd/mediacmd.js";
+import { ownerCommands } from "./lib/cmd/owner.js";
 
 const logger = pino({ level: "silent" });
 
 const commandList = [
   ...menuCommands,
   ...stickerCommands,
+  ...mediaCommands,
   ...downloadCommands,
+  ...onlineCommands,
   ...toolCommands,
+  ...utilityCommands,
+  ...groupCommands,
   ...adminCommands,
+  ...ownerCommands,
 ];
 setCommands(commandList);
 
 const commandTable = new Map();
 for (const cmd of commandList) {
-  commandTable.set(cmd.name, cmd);
-  for (const alias of cmd.aliases || []) commandTable.set(alias, cmd);
+  for (const key of [cmd.name, ...(cmd.aliases || [])]) {
+    if (commandTable.has(key)) console.warn(`[peringatan] nama perintah ganda: ${key}`);
+    commandTable.set(key, cmd);
+  }
 }
 
 const queue = new JobQueue({
@@ -61,9 +79,11 @@ const queue = new JobQueue({
 
 const handledIds = new Set();
 const sentCache = new Map();
+const maintenanceNotified = new Map();
+const floodLog = new Map();
+const floodMuted = new Map();
 const BOOT_TS = Math.floor(Date.now() / 1000);
 let reconnectTimer = null;
-const maintenanceNotified = new Map();
 
 function rememberSent(id, message) {
   if (!id || !message) return;
@@ -74,10 +94,7 @@ function rememberSent(id, message) {
 function withTimeout(promise, ms) {
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("Proses terlalu lama, dibatalkan.")),
-      ms,
-    );
+    timer = setTimeout(() => reject(new Error("Proses terlalu lama, dibatalkan.")), ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
@@ -90,10 +107,7 @@ function msgTime(ts) {
 }
 
 function askQuestion(prompt) {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   return new Promise((resolve) =>
     rl.question(prompt, (ans) => {
       rl.close();
@@ -102,13 +116,31 @@ function askQuestion(prompt) {
   );
 }
 
-function makeContext(sock, msg, cmd, args) {
+function floodCheck(msg) {
+  if (isAdmin(msg)) return "ok";
+  const key = userKey(msg);
+  const now = Date.now();
+  if ((floodMuted.get(key) || 0) > now) return "muted";
+  const windowMs = (CONFIG.FLOOD_WINDOW_SEC ?? 10) * 1000;
+  const list = (floodLog.get(key) || []).filter((t) => now - t < windowMs);
+  list.push(now);
+  floodLog.set(key, list);
+  if (list.length > (CONFIG.FLOOD_MAX ?? 6)) {
+    floodMuted.set(key, now + (CONFIG.FLOOD_MUTE_SEC ?? 60) * 1000);
+    floodLog.delete(key);
+    return "warn";
+  }
+  return "ok";
+}
+
+function makeContext(sock, msg, cmd, args, meta) {
   const jid = msg.key.remoteJid;
   return {
     sock,
     msg,
     jid,
     args,
+    meta,
     cmd: cmd.name,
     queue,
     prefix: CONFIG.PREFIX,
@@ -121,6 +153,8 @@ function makeContext(sock, msg, cmd, args) {
 }
 
 async function execute(cmd, ctx) {
+  if (CONFIG.AUTO_TYPING !== false) ctx.sock.sendPresenceUpdate("composing", ctx.jid).catch(() => {});
+  countCommand(cmd.name);
   try {
     await withTimeout(cmd.run(ctx), CONFIG.JOB_TIMEOUT_SEC * 1000);
   } catch (err) {
@@ -138,9 +172,7 @@ async function handleMessage(sock, msg) {
   if (msgId) {
     if (handledIds.has(msgId)) return;
     handledIds.add(msgId);
-    if (handledIds.size > 1000) {
-      handledIds.delete(handledIds.values().next().value);
-    }
+    if (handledIds.size > 1000) handledIds.delete(handledIds.values().next().value);
   }
 
   const sentAt = msgTime(msg.messageTimestamp);
@@ -151,6 +183,7 @@ async function handleMessage(sock, msg) {
 
   if (await handleRevoke(sock, msg)) return;
   await handleViewOnce(sock, msg).catch((err) => console.error("[viewonce]", err));
+  if (await handleAntiLink(sock, msg).catch((err) => console.error("[antilink]", err))) return;
 
   const text = extractText(msg);
   const prefix = CONFIG.PREFIXES.find((p) => text.startsWith(p));
@@ -163,6 +196,8 @@ async function handleMessage(sock, msg) {
   if (isBanned(msg)) return;
 
   const jid = msg.key.remoteJid;
+  const inGroup = jid.endsWith("@g.us");
+  const say = (t) => sock.sendMessage(jid, { text: t }, { quoted: msg });
 
   if (!cmd.open && !hasAccess(msg)) {
     await notifyNoAccess(sock, msg, jid);
@@ -170,29 +205,42 @@ async function handleMessage(sock, msg) {
   }
 
   if (accessState.maintenance?.on && !cmd.open && !isAdmin(msg)) {
-    const last = maintenanceNotified.get(jid) || 0;
-    if (Date.now() - last > 5 * 60_000) {
+    if (Date.now() - (maintenanceNotified.get(jid) || 0) > 5 * 60_000) {
       maintenanceNotified.set(jid, Date.now());
-      await sock.sendMessage(
-        jid,
-        { text: `🛠 ${accessState.maintenance.text || "Bot sedang dalam perbaikan, coba lagi nanti."}` },
-        { quoted: msg },
-      );
+      await say(`🛠 ${accessState.maintenance.text || "Bot sedang dalam perbaikan, coba lagi nanti."}`);
     }
     return;
   }
 
-  const role = cmd.role || "user";
-  if (role === "owner" && !isOwner(msg)) {
-    await sock.sendMessage(jid, { text: "🔒 Perintah ini khusus owner." }, { quoted: msg });
-    return;
-  }
-  if (role === "admin" && !isAdmin(msg)) {
-    await sock.sendMessage(jid, { text: "🔒 Perintah ini khusus admin." }, { quoted: msg });
+  const flood = floodCheck(msg);
+  if (flood === "muted") return;
+  if (flood === "warn") {
+    await say(`🚦 Pelan-pelan ya, terlalu banyak perintah sekaligus. Coba lagi ${CONFIG.FLOOD_MUTE_SEC ?? 60} detik lagi.`);
     return;
   }
 
-  const ctx = makeContext(sock, msg, cmd, args);
+  const role = cmd.role || "user";
+  if (role === "owner" && !isOwner(msg)) return void (await say("🔒 Perintah ini khusus owner."));
+  if (role === "admin" && !isAdmin(msg)) return void (await say("🔒 Perintah ini khusus admin."));
+
+  if (cmd.groupOnly && !inGroup) return void (await say("⚠️ Perintah ini hanya bisa dipakai di dalam grup."));
+
+  let meta = null;
+  if (cmd.groupOnly) {
+    try {
+      meta = await getMeta(sock, jid);
+    } catch {
+      return void (await say("⚠️ Gagal membaca data grup, coba lagi sebentar lagi."));
+    }
+    if (role === "groupadmin" && !isAdmin(msg) && !isGroupAdminMsg(meta, msg)) {
+      return void (await say("🔒 Perintah ini khusus admin grup."));
+    }
+    if (cmd.needBotAdmin && !isBotAdmin(sock, meta)) {
+      return void (await say("⚠️ Jadikan bot sebagai admin grup dulu supaya perintah ini bisa jalan."));
+    }
+  }
+
+  const ctx = makeContext(sock, msg, cmd, args, meta);
 
   if (!cmd.heavy) {
     await execute(cmd, ctx);
@@ -268,9 +316,7 @@ async function startBot(savedPhone = null) {
       }
     }
 
-    if (qr && !CONFIG.USE_PAIRING_CODE) {
-      qrcode.generate(qr, { small: true });
-    }
+    if (qr && !CONFIG.USE_PAIRING_CODE) qrcode.generate(qr, { small: true });
 
     if (connection === "open") {
       console.log(`${CONFIG.BOT_NAME} tersambung!`);
@@ -290,11 +336,16 @@ async function startBot(savedPhone = null) {
       if (shouldReconnect) {
         try {
           sock.ev.removeAllListeners("messages.upsert");
+          sock.ev.removeAllListeners("group-participants.update");
         } catch {}
         clearTimeout(reconnectTimer);
         reconnectTimer = setTimeout(() => startBot(cleanPhone), 2000);
       }
     }
+  });
+
+  sock.ev.on("group-participants.update", (update) => {
+    handleParticipants(sock, update).catch((err) => console.error("[welcome]", err));
   });
 
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
@@ -314,4 +365,5 @@ await cleanTemp(0);
 startCleaner();
 installProcessHooks();
 startMonitors();
+startReminderLoop(getSock);
 startBot();
