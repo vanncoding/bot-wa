@@ -2,7 +2,7 @@
 
 Bot WhatsApp berbasis Baileys yang jalan di Termux. Sekarang berisi 107 perintah: stiker (termasuk stiker bersuara), edit media, download, pencarian info, catatan dan pengingat, alat harian, pengelolaan grup, dan pengaturan akses.
 
-Ketik `.menu` di chat untuk melihat kategori, `.menu media` untuk isi satu kategori, `.menu play` untuk cara pakai satu perintah, dan `.panduan` untuk panduan singkat. Awalan `!` juga bisa dipakai (misalnya `!d pamit tulus`).
+Ketik `.menu` di chat untuk melihat semua perintah beserta penjelasannya, `.menu media` untuk isi satu kategori saja, `.menu play` untuk cara pakai satu perintah, dan `.panduan` untuk panduan singkat. Awalan `!` juga bisa dipakai (misalnya `!d pamit tulus`).
 
 ## Perintah untuk pengguna
 
