@@ -10,7 +10,7 @@ Ketik `.menu` di chat untuk melihat semua perintah beserta penjelasannya, `.menu
 | --- | --- |
 | Stiker | `.s` `.sa` (bersuara) `.smeme` `.brat` `.take` `.toimg` `.tomp3` |
 | Media | `.vn` (jadi voice note) `.efek` `.gif` `.compress` `.potong` `.rotate` `.filter` `.topdf` `.tts` |
-| Download | `.play` (alias `.d`) `.dl` `.dlc` (download + auto-kompres) |
+| Download | `.play` (alias `.d`) `.dl` `.dlc` (download + auto-kompres) `.dmp3` (lagu dari YouTube/Spotify) |
 | Cari & Info | `.cuaca` `.sholat` `.kurs` `.translate` `.wiki` `.yts` `.waktu` `.tanggal` |
 | Alat | `.shortlink` `.ssweb` `.ocr` `.qr` `.kalkulator` `.password` `.base64` `.hash` `.konversi` `.umur` `.bmi` |
 | Catatan | `.ingatkan` `.listingat` `.hapusingat` `.catat` `.catatan` `.hapuscatatan` |
@@ -30,6 +30,8 @@ Contoh cepat:
 Opsi stiker: `.s 5` (5 detik pertama), `.s contain` (tanpa crop), `.brat putih teks` (latar putih).
 
 Satu link untuk semua: `.dl link` otomatis mendeteksi TikTok, Instagram (termasuk Threads), YouTube, Facebook, X, Pinterest, dan SoundCloud — tidak perlu perintah khusus per platform lagi. `.dlc link` sama seperti `.dl`, tapi videonya otomatis dikompres sesudah diunduh (lihat `.compress` di bawah).
+
+Khusus lagu: `.dmp3 link` menerima link YouTube, YouTube Music, atau Spotify. Link YouTube/YouTube Music diunduh langsung; link Spotify dibaca judul dan artisnya lalu dicarikan lagu yang sama di YouTube (lihat bagian "Soal .dmp3 dan Spotify" di bawah). Tanpa link, `.dmp3 judul lagu` kerjanya sama seperti `.play`.
 
 ## Perintah admin grup
 
@@ -151,9 +153,21 @@ Beberapa perintah mengirim teks atau link yang kamu ketik ke layanan di internet
 | `.shortlink` | is.gd |
 | `.ssweb` | thum.io |
 | `.tts` | layanan suara Google (tidak resmi) |
-| `.play`, `.dl`, `.dlc`, `.yts` | YouTube dan situs lain lewat yt-dlp |
+| `.play`, `.dl`, `.dlc`, `.yts`, `.dmp3` | YouTube dan situs lain lewat yt-dlp |
+| `.dmp3` (khusus link Spotify) | open.spotify.com (oEmbed resmi, metadata publik saja) |
 
 Layanan gratis seperti ini bisa berubah, dibatasi, atau mati sewaktu-waktu. Kalau satu perintah gagal terus, kemungkinan layanannya yang bermasalah.
+
+## Soal .dmp3 dan Spotify
+
+Penting untuk dipahami: **lagu di Spotify tidak bisa diunduh langsung**, dengan cara apa pun — filenya terenkripsi khusus untuk aplikasi Spotify, dan `yt-dlp` (atau alat sejenis manapun) memang sengaja tidak mendukung ini. Jadi `.dmp3` **tidak mengambil file asli dari Spotify**.
+
+Yang sebenarnya terjadi kalau kirim link Spotify ke `.dmp3`:
+1. Bot baca judul lagu + nama artis dari link itu (lewat oEmbed resmi Spotify, data publik yang memang disediakan untuk ditampilkan di luar Spotify — bukan membobol apa pun)
+2. Judul + artis itu dicari di YouTube
+3. Hasil pencarian pertama yang diunduh audionya
+
+Jadi hasilnya **versi yang paling cocok yang ditemukan di YouTube**, bukan file asli Spotify. Biasanya sama persis (rekaman studio resmi juga ada di YouTube), tapi sesekali bisa ketemu versi live/cover/remix kalau YouTube-nya kebetulan tidak punya upload resmi dengan judul yang pas. Link YouTube dan YouTube Music beda cerita — itu diunduh langsung dari sumbernya, bukan lewat pencarian.
 
 ## Stiker bersuara
 
