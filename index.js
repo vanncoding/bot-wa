@@ -12,7 +12,7 @@ import { JobQueue } from "./lib/queue.js";
 import { setCommands } from "./lib/registry.js";
 import { recentMessages, remember } from "./lib/store.js";
 import { cleanTemp, startCleaner } from "./lib/system.js";
-import { extractText } from "./lib/util.js";
+import { extractText, getTargetMedia, downloadMedia } from "./lib/util.js";
 import { pickBrowser } from "./lib/device.js";
 import { handleRevoke, handleViewOnce } from "./lib/antidelete.js";
 import { handleAntiLink } from "./lib/antilink.js";
@@ -133,7 +133,7 @@ function floodCheck(msg) {
   return "ok";
 }
 
-function makeContext(sock, msg, cmd, args, meta) {
+function makeContext(sock, msg, cmd, args, meta, media) {
   const jid = msg.key.remoteJid;
   return {
     sock,
@@ -141,6 +141,7 @@ function makeContext(sock, msg, cmd, args, meta) {
     jid,
     args,
     meta,
+    media,
     cmd: cmd.name,
     queue,
     prefix: CONFIG.PREFIX,
@@ -240,7 +241,28 @@ async function handleMessage(sock, msg) {
     }
   }
 
-  const ctx = makeContext(sock, msg, cmd, args, meta);
+  // Ambil bytes media SEKARANG (sebelum antre), supaya kalau perintah ini
+  // menunggu giliran lama, medianya tidak keburu kedaluwarsa di server WA.
+  // Pengecekan "media cocok atau tidak" tetap jadi urusan masing-masing
+  // perintah lewat ctx.media (null kalau memang tidak ada media).
+  let media = null;
+  if (cmd.usesMedia) {
+    const found = getTargetMedia(msg);
+    if (found) {
+      try {
+        const buffer = await downloadMedia(sock, found);
+        media = { type: found.type, buffer };
+      } catch (err) {
+        console.error(`[media ${cmd.name}]`, err);
+        await say(
+          "⚠️ Gagal mengambil medianya (mungkin sudah kedaluwarsa atau koneksi WhatsApp terputus). Kirim ulang medianya, ya.",
+        );
+        return;
+      }
+    }
+  }
+
+  const ctx = makeContext(sock, msg, cmd, args, meta, media);
 
   if (!cmd.heavy) {
     await execute(cmd, ctx);
