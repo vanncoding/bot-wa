@@ -57,6 +57,7 @@ Hanya owner dan orang yang diberi akses admin. Ketik `.menuadmin` untuk daftar l
 | `.antidelete on/off` | Tampilkan ulang pesan yang dihapus di chat ini |
 | `.antiviewonce on/off` | Tampilkan otomatis foto/video sekali-lihat di chat ini |
 | `.vv` | Buka satu foto/video sekali-lihat secara manual |
+| `.editlog` | Lihat riwayat sebuah pesan yang sudah diedit (reply pesannya) |
 | `.maintenance on/off` | Mode perbaikan |
 | `.status` `.statistik` `.device` `.clean` `.leave` | Info dan pemeliharaan |
 
@@ -192,13 +193,14 @@ Kalau mau coba dinaikkan lebih dari 15 (misal 20), boleh diubah di `config.js`, 
 
 Bot mencari font otomatis (di Android biasanya ada di `/system/fonts`). Kalau muncul pesan font tidak ditemukan, taruh satu file font `.ttf` di `assets/font.ttf`. Pakai nama file tanpa spasi.
 
-## Pesan dihapus dan foto/video sekali-lihat
+## Pesan dihapus, diedit, dan foto/video sekali-lihat
 
 Dua fitur ini hanya bisa diatur admin dan mati secara bawaan.
 
 - `.antidelete on` menampilkan ulang pesan yang dihapus di chat itu. Hanya pesan yang masuk saat bot sedang aktif yang bisa ditampilkan.
 - `.antiviewonce on` menampilkan otomatis foto/video sekali-lihat yang dikirim di chat itu. Untuk satu pesan saja, reply pesannya dengan `.vv`.
 - Owner bisa menyalakannya untuk semua chat sekaligus: `.antidelete semua on`, `.antiviewonce semua on`.
+- `.editlog` beda dari dua di atas: ini bukan on/off, tapi langsung aktif terus (seperti `.vv`). Reply pesan apa pun yang pernah diedit, lalu ketik `.editlog`, nanti muncul semua versinya lengkap dengan jam edit — mirip log percakapan. Kalau pesannya belum pernah diedit, bot bilang begitu. Riwayatnya tersimpan di memori (bukan file), jadi hilang kalau bot di-restart, dan hanya pesan yang masuk sejak bot aktif yang bisa dilacak.
 - Status kedua fitur selalu terlihat oleh semua orang di bagian "Status di chat ini" pada `.menu`. Beri tahu anggota grup kalau fitur ini dinyalakan, karena menyangkut privasi mereka.
 
 ### Foto sekali-lihat tidak muncul
@@ -273,6 +275,7 @@ lib/textSticker.js    stiker brat dan meme
 lib/soundSticker.js   pengiriman stiker bersuara
 lib/downloader.js     download lewat yt-dlp
 lib/antidelete.js     tampilkan pesan dihapus dan media sekali-lihat
+lib/editHistory.js    catat riwayat pesan yang diedit (buat .editlog)
 lib/antilink.js       hapus link di grup
 lib/welcome.js        sambutan anggota baru
 lib/notify.js         notifikasi status ke owner dan pemantauan sumber daya

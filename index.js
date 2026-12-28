@@ -15,6 +15,7 @@ import { cleanTemp, startCleaner } from "./lib/system.js";
 import { extractText, getTargetMedia, downloadMedia } from "./lib/util.js";
 import { pickBrowser } from "./lib/device.js";
 import { handleRevoke, handleViewOnce } from "./lib/antidelete.js";
+import { recordOriginal, recordEdit } from "./lib/editHistory.js";
 import { handleAntiLink } from "./lib/antilink.js";
 import { handleParticipants } from "./lib/welcome.js";
 import { getMeta, isGroupAdminMsg, isBotAdmin } from "./lib/groups.js";
@@ -181,6 +182,7 @@ async function handleMessage(sock, msg) {
   if (sentAt && (sentAt < BOOT_TS - 15 || now - sentAt > 180)) return;
 
   remember(msg);
+  recordOriginal(msg);
 
   if (await handleRevoke(sock, msg)) return;
   await handleViewOnce(sock, msg).catch((err) => console.error("[viewonce]", err));
@@ -190,7 +192,15 @@ async function handleMessage(sock, msg) {
   const prefix = CONFIG.PREFIXES.find((p) => text.startsWith(p));
   if (!prefix) return;
 
-  const [rawCmd, ...args] = text.slice(prefix.length).trim().split(/\s+/);
+  // Penting: args dipecah HANYA oleh spasi/tab ([ \t]+), BUKAN \s+ (yang juga
+  // mencakup baris baru). Kalau pakai \s+, teks multi-baris seperti isi
+  // .broadcast atau .setwelcome bakal ikut "diratakan" jadi satu baris saat
+  // nanti disambung lagi pakai args.join(" ") -- baris barunya hilang.
+  const afterPrefix = text.slice(prefix.length);
+  const cmdMatch = afterPrefix.match(/^[ \t]*(\S+)/);
+  const rawCmd = cmdMatch ? cmdMatch[1] : "";
+  const restText = afterPrefix.slice(cmdMatch ? cmdMatch[0].length : 0).replace(/^[ \t]+/, "");
+  const args = restText ? restText.split(/[ \t]+/).filter(Boolean) : [];
   const cmd = commandTable.get((rawCmd || "").toLowerCase());
   if (!cmd) return;
 
@@ -358,6 +368,7 @@ async function startBot(savedPhone = null) {
       if (shouldReconnect) {
         try {
           sock.ev.removeAllListeners("messages.upsert");
+          sock.ev.removeAllListeners("messages.update");
           sock.ev.removeAllListeners("group-participants.update");
         } catch {}
         clearTimeout(reconnectTimer);
@@ -368,6 +379,22 @@ async function startBot(savedPhone = null) {
 
   sock.ev.on("group-participants.update", (update) => {
     handleParticipants(sock, update).catch((err) => console.error("[welcome]", err));
+  });
+
+  // WhatsApp mengabarkan pesan yang diedit lewat event ini (bukan lewat
+  // messages.upsert). update.message berisi isi BARU-nya; unwrap() di
+  // editHistory.js sudah otomatis mengurai kalau ternyata dibungkus
+  // sebagai { editedMessage: { message: ... } }.
+  sock.ev.on("messages.update", (updates) => {
+    for (const { key, update } of updates) {
+      if (update?.message) {
+        try {
+          recordEdit(key.id, update.message, Date.now());
+        } catch (err) {
+          console.error("[editHistory]", err);
+        }
+      }
+    }
   });
 
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
