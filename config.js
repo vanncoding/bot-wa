@@ -8,19 +8,8 @@ export const CONFIG = {
   NOTIF_NO_ACCESS: true,
   PACKNAME: "VANN BOT WA🤖💻",
   AUTHOR: "Vann",
-  // 15 detik ini sudah dites nyata pakai video uji yang sengaja dibuat berat
-  // (banyak detail+gerak terus-menerus), hasilnya tetap di bawah 1MB karena
-  // mediaToSticker otomatis menurunkan fps untuk durasi yang lebih panjang.
-  // Video yang isinya lebih "tenang" malah jauh lebih kecil dari batas ini.
-  // Mau dicoba lebih panjang (misal 20)? Boleh, tapi makin besar peluang
-  // ffmpeg perlu mengambil jalan fallback (fps sangat rendah) untuk video
-  // yang ramai geraknya. 15 adalah titik aman berdasarkan pengujian.
-  MAX_VIDEO_SECONDS: 15,
-  MAX_AUDIO_SECONDS: 15,
-  // WhatsApp resminya membatasi stiker animasi 500KB, tapi di lapangan
-  // banyak yang berhasil kirim sampai ~1MB. Ini batas kerja bot, bukan
-  // jaminan dari WhatsApp — kalau ketemu kasus gagal terkirim karena
-  // kebesaran, turunkan angka ini.
+  MAX_VIDEO_SECONDS: 10,
+  MAX_AUDIO_SECONDS: 9.9,
   MAX_WEBP_BYTES: 1_000_000,
   SOUND_WRAP: "wrapped",
   SOUND_SIDECAR: "prev",
@@ -48,7 +37,7 @@ export const CONFIG = {
   PROFILE_STATUS: false,
   PROFILE_STATUS_ON: "🟢 Bot aktif • ketik .menu",
   PROFILE_STATUS_OFF: "🔴 Bot sedang offline",
-  DEVICE_PROFILE: "android",
+  DEVICE_PROFILE: "ubuntu",
   USE_PAIRING_CODE: true,
   TEMP_DIR: "./temp",
 };

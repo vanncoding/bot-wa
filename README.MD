@@ -10,7 +10,7 @@ Ketik `.menu` di chat untuk melihat semua perintah beserta penjelasannya, `.menu
 | --- | --- |
 | Stiker | `.s` `.sa` (bersuara) `.smeme` `.brat` `.take` `.toimg` `.tomp3` |
 | Media | `.vn` (jadi voice note) `.efek` `.gif` `.compress` `.potong` `.rotate` `.filter` `.topdf` `.tts` |
-| Download | `.play` (alias `.d`) `.dl` `.dlc` (download + auto-kompres) `.dmp3` (lagu dari YouTube/Spotify) |
+| Download | `.play` (alias `.d`) `.dl` `.dmp3` (lagu dari YouTube/Spotify) |
 | Cari & Info | `.cuaca` `.sholat` `.kurs` `.translate` `.wiki` `.yts` `.waktu` `.tanggal` |
 | Alat | `.shortlink` `.ssweb` `.ocr` `.qr` `.kalkulator` `.password` `.base64` `.hash` `.konversi` `.umur` `.bmi` |
 | Catatan | `.ingatkan` `.listingat` `.hapusingat` `.catat` `.catatan` `.hapuscatatan` |
@@ -29,7 +29,7 @@ Contoh cepat:
 
 Opsi stiker: `.s 5` (5 detik pertama), `.s contain` (tanpa crop), `.brat putih teks` (latar putih).
 
-Satu link untuk semua: `.dl link` otomatis mendeteksi TikTok, Instagram (termasuk Threads), YouTube, Facebook, X, Pinterest, dan SoundCloud — tidak perlu perintah khusus per platform lagi. `.dlc link` sama seperti `.dl`, tapi videonya otomatis dikompres sesudah diunduh (lihat `.compress` di bawah).
+Satu link untuk semua: `.dl link` otomatis mendeteksi TikTok, Instagram (termasuk Threads), YouTube, Facebook, X, Pinterest, dan SoundCloud — tidak perlu perintah khusus per platform lagi.
 
 Khusus lagu: `.dmp3 link` menerima link YouTube, YouTube Music, atau Spotify. Link YouTube/YouTube Music diunduh langsung; link Spotify dibaca judul dan artisnya lalu dicarikan lagu yang sama di YouTube (lihat bagian "Soal .dmp3 dan Spotify" di bawah). Tanpa link, `.dmp3 judul lagu` kerjanya sama seperti `.play`.
 
@@ -108,8 +108,7 @@ Semua ada di `config.js`.
 | `DEFAULT_MODE` | `private` atau `public` (dipakai sebelum pernah diatur lewat `.mode`) |
 | `NOTIF_NO_ACCESS` | Kirim pemberitahuan "belum punya akses" di chat pribadi |
 | `PACKNAME`, `AUTHOR` | Nama pack dan author stiker |
-| `MAX_VIDEO_SECONDS`, `MAX_AUDIO_SECONDS` | Batas durasi stiker video/bersuara (bawaan 15 detik, lihat bagian "Durasi maksimal stiker" di bawah) |
-| `MAX_WEBP_BYTES` | Batas ukuran file webp stiker (bawaan 1MB, lihat bagian "Durasi maksimal stiker") |
+| `MAX_VIDEO_SECONDS`, `MAX_AUDIO_SECONDS`, `MAX_WEBP_BYTES` | Batas stiker |
 | `SOUND_WRAP`, `SOUND_SIDECAR` | Pengaturan stiker bersuara |
 | `MAX_DOWNLOAD_MB`, `MAX_PLAY_MINUTES` | Batas ukuran download dan durasi lagu `.play` |
 | `DAILY_LIMIT` | Kuota download per orang per hari (`0` = tanpa batas). Owner dan admin tidak dibatasi. Bisa diubah lewat `.setlimit` |
@@ -154,7 +153,7 @@ Beberapa perintah mengirim teks atau link yang kamu ketik ke layanan di internet
 | `.shortlink` | is.gd |
 | `.ssweb` | thum.io |
 | `.tts` | layanan suara Google (tidak resmi) |
-| `.play`, `.dl`, `.dlc`, `.yts`, `.dmp3` | YouTube dan situs lain lewat yt-dlp |
+| `.play`, `.dl`, `.yts`, `.dmp3` | YouTube dan situs lain lewat yt-dlp |
 | `.dmp3` (khusus link Spotify) | open.spotify.com (oEmbed resmi, metadata publik saja) |
 
 Layanan gratis seperti ini bisa berubah, dibatasi, atau mati sewaktu-waktu. Kalau satu perintah gagal terus, kemungkinan layanannya yang bermasalah.
@@ -175,19 +174,6 @@ Jadi hasilnya **versi yang paling cocok yang ditemukan di YouTube**, bukan file 
 Stiker bersuara di WhatsApp terdiri dari dua file yang diunggah terpisah (WebP animasi dan audio Ogg Opus), lalu disatukan dalam satu pesan. Baileys belum punya field audio untuk stiker, jadi bot menambahkannya sendiri saat pesan di-encode (lihat `lib/soundSticker.js`). Suara baru terdengar kalau WhatsApp penerima sudah mendapat fitur ini.
 
 Kalau stiker terkirim tapi tidak ada ikon speaker atau suaranya tidak bunyi, coba `.sa plain`, `.sa nosc`, `.sa next`, atau `.sa plain nosc`. Opsi yang berhasil bisa dijadikan default lewat `SOUND_WRAP` dan `SOUND_SIDECAR`. `.sa separate` memaksa mode lama (stiker lalu VN terpisah).
-
-## Durasi maksimal stiker video/bersuara
-
-Stiker animasi WhatsApp resminya dibatasi 500KB, tapi di lapangan banyak yang berhasil terkirim sampai ~1MB — bot ini memakai 1MB (`MAX_WEBP_BYTES`) sebagai batas kerja, bukan jaminan dari WhatsApp.
-
-Supaya file tetap di bawah batas itu, `.s` dan `.sa` otomatis menurunkan fps (jumlah frame per detik) animasinya kalau durasinya makin panjang — video 5 detik dibuat mulus (fps tinggi), video 15 detik dibuat sedikit lebih "patah-patah" (fps rendah) supaya ukurannya tetap muat. Kalau masih kelebihan juga (video yang sangat ramai/detail terus-menerus), bot otomatis mencoba sekali lagi dengan fps yang lebih rendah lagi sebagai jalan terakhir.
-
-Batas bawaan `MAX_VIDEO_SECONDS` dan `MAX_AUDIO_SECONDS` di `config.js` adalah **15 detik**, hasil pengujian nyata (bukan tebakan): dicoba pakai video yang sengaja dibuat berat (detail dan gerak terus-menerus sepanjang klip, lebih berat dari kebanyakan video asli) pada tiap kombinasi durasi/fps/kualitas, lalu dicek ukuran filenya. Di titik 15 detik, hasilnya konsisten di bawah 1MB dengan margin aman. Video yang kontennya lebih "tenang" (banyak bagian diam/statis, umum di video TikTok/reels) hasilnya jauh lebih kecil lagi dari itu.
-
-Kalau mau coba dinaikkan lebih dari 15 (misal 20), boleh diubah di `config.js`, tapi:
-- Makin panjang durasinya, fps-nya otomatis makin rendah (animasinya makin kasar)
-- Untuk video yang sangat ramai terus-menerus, ada kemungkinan bot perlu jatuh ke fallback fps sangat rendah supaya tetap muat di bawah 1MB
-- Ini angka hasil kalibrasi pakai video uji, bukan garansi — video aslimu bisa saja lebih ringan atau lebih berat dari video ujinya
 
 ## Font untuk .brat dan .smeme
 

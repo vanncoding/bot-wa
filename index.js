@@ -15,7 +15,7 @@ import { cleanTemp, startCleaner } from "./lib/system.js";
 import { extractText, getTargetMedia, downloadMedia } from "./lib/util.js";
 import { pickBrowser } from "./lib/device.js";
 import { handleRevoke, handleViewOnce } from "./lib/antidelete.js";
-import { recordOriginal, recordEdit } from "./lib/editHistory.js";
+import { recordOriginal, recordEdit, handleEditNotification } from "./lib/editHistory.js";
 import { handleAntiLink } from "./lib/antilink.js";
 import { handleParticipants } from "./lib/welcome.js";
 import { getMeta, isGroupAdminMsg, isBotAdmin } from "./lib/groups.js";
@@ -185,6 +185,7 @@ async function handleMessage(sock, msg) {
   recordOriginal(msg);
 
   if (await handleRevoke(sock, msg)) return;
+  if (handleEditNotification(msg)) return;
   await handleViewOnce(sock, msg).catch((err) => console.error("[viewonce]", err));
   if (await handleAntiLink(sock, msg).catch((err) => console.error("[antilink]", err))) return;
 
