@@ -107,6 +107,32 @@ function msgTime(ts) {
   return Number(ts.low ?? ts) || 0;
 }
 
+// Cuma dipakai buat debug fitur editlog (lihat DEBUG_EDIT_LOG di config.js).
+// Dibuat aman dari Buffer/BigInt/circular supaya JSON.stringify tidak error.
+function safeStringify(obj, limit = 6000) {
+  const seen = new WeakSet();
+  let json;
+  try {
+    json = JSON.stringify(
+      obj,
+      (_key, val) => {
+        if (Buffer.isBuffer(val)) return `<Buffer ${val.length}B>`;
+        if (val instanceof Uint8Array) return `<Uint8Array ${val.length}B>`;
+        if (typeof val === "bigint") return val.toString();
+        if (val && typeof val === "object") {
+          if (seen.has(val)) return "[Circular]";
+          seen.add(val);
+        }
+        return val;
+      },
+      2,
+    );
+  } catch (err) {
+    return `(gagal di-stringify: ${err.message})`;
+  }
+  return json.length > limit ? `${json.slice(0, limit)}...(terpotong)` : json;
+}
+
 function askQuestion(prompt) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   return new Promise((resolve) =>
@@ -183,6 +209,13 @@ async function handleMessage(sock, msg) {
 
   remember(msg);
   recordOriginal(msg);
+
+  if (CONFIG.DEBUG_EDIT_LOG && msg.message?.protocolMessage) {
+    console.log("\n=== DEBUG protocolMessage (dari messages.upsert) ===");
+    console.log("type:", msg.message.protocolMessage.type);
+    console.log(safeStringify(msg.message.protocolMessage));
+    console.log("=== akhir DEBUG protocolMessage ===\n");
+  }
 
   if (await handleRevoke(sock, msg)) return;
   if (handleEditNotification(msg)) return;
@@ -387,6 +420,11 @@ async function startBot(savedPhone = null) {
   // editHistory.js sudah otomatis mengurai kalau ternyata dibungkus
   // sebagai { editedMessage: { message: ... } }.
   sock.ev.on("messages.update", (updates) => {
+    if (CONFIG.DEBUG_EDIT_LOG) {
+      console.log("\n=== DEBUG messages.update ===");
+      console.log(safeStringify(updates));
+      console.log("=== akhir DEBUG messages.update ===\n");
+    }
     for (const { key, update } of updates) {
       if (update?.message) {
         try {

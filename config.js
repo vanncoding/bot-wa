@@ -11,6 +11,12 @@ export const CONFIG = {
   MAX_VIDEO_SECONDS: 10,
   MAX_AUDIO_SECONDS: 9.9,
   MAX_WEBP_BYTES: 1_000_000,
+  // Cetak log lengkap ke Termux tiap kali ada protocolMessage (notifikasi
+  // sistem seperti edit/hapus pesan) atau event messages.update masuk.
+  // Nyalakan ini kalau .editlog masih tidak nangkep edit, lalu kirim log
+  // Termux-nya. Matikan lagi (false) kalau sudah beres, biar log tidak
+  // terlalu ramai.
+  DEBUG_EDIT_LOG: true,
   SOUND_WRAP: "wrapped",
   SOUND_SIDECAR: "prev",
   MAX_DOWNLOAD_MB: 50,
