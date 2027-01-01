@@ -122,6 +122,7 @@ Semua ada di `config.js`.
 | `HEARTBEAT_URL`, `HEARTBEAT_MIN` | Ping berkala ke layanan pemantau (kosongkan kalau tidak dipakai) |
 | `PROFILE_STATUS` | Ubah info (About) akun bot jadi aktif/offline otomatis |
 | `DEVICE_PROFILE` | `ubuntu` (bawaan) atau `android` (lihat bagian foto sekali-lihat) |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Buat AI auto-reply (`.aion`, lihat bagian "AI auto-reply" di bawah) |
 | `COOKIES_FILE`, `FONT_FILE` | File cookies untuk konten yang butuh login, dan font untuk `.brat` dan `.smeme` (opsional) |
 | `USE_PAIRING_CODE` | `true` pakai kode pairing, `false` pakai QR |
 
@@ -153,6 +154,7 @@ Beberapa perintah mengirim teks atau link yang kamu ketik ke layanan di internet
 | `.shortlink` | is.gd |
 | `.ssweb` | thum.io |
 | `.tts` | layanan suara Google (tidak resmi) |
+| `.aion`/AI auto-reply | Gemini API (Google) — isi pesan orang lain dikirim untuk diproses |
 | `.play`, `.dl`, `.yts`, `.dmp3` | YouTube dan situs lain lewat yt-dlp |
 | `.dmp3` (khusus link Spotify) | open.spotify.com (oEmbed resmi, metadata publik saja) |
 
@@ -262,10 +264,51 @@ lib/soundSticker.js   pengiriman stiker bersuara
 lib/downloader.js     download lewat yt-dlp
 lib/antidelete.js     tampilkan pesan dihapus dan media sekali-lihat
 lib/editHistory.js    catat riwayat pesan yang diedit (buat .editlog)
+lib/ai.js             klien Gemini API
+lib/aiState.js         status on/off, status sibuk, riwayat obrolan AI
+lib/aiReply.js         logika balas otomatis AI (dipanggil dari index.js)
+lib/cmd/ai.js          perintah tersembunyi .aion/.aioff/.aistatus/.aireset
 lib/antilink.js       hapus link di grup
 lib/welcome.js        sambutan anggota baru
 lib/notify.js         notifikasi status ke owner dan pemantauan sumber daya
 ```
+
+## AI auto-reply (pengganti owner di chat pribadi)
+
+Fitur ini **sengaja tidak muncul di `.menu`, `.menuadmin`, atau `.menugrup`** — bahkan `.menu <nama-perintah>` langsung untuk perintah ini pun dibilang "tidak ditemukan". Cuma owner yang tahu dan yang atur sendiri.
+
+Cara pakai:
+
+| Perintah | Fungsi |
+| --- | --- |
+| `.aion teks status (opsional)` | Nyalakan AI untuk SEMUA chat pribadi, sekalian atur status kalau diisi |
+| `.aioff` | Matikan |
+| `.aistatus teks` | Ganti status tanpa nyala/matiin. Tanpa teks = lihat status & on/off sekarang |
+| `.aireset nomor` | Hapus riwayat obrolan AI dengan satu kontak (reply/tag/nomor) |
+
+Contoh: `.aion lagi di kampus sampai jam 3 sore`.
+
+**Cara kerjanya:** kalau dinyalakan, setiap chat pribadi dari orang lain (bukan grup, bukan dari kamu sendiri) yang bukan perintah bot akan otomatis dijawab AI, seolah kamu yang jawab — ngobrol natural, inget histori chat per kontak (sampai 14 giliran terakhir). Begitu AI pertama kali membalas satu kontak (atau setelah 6 jam tanpa interaksi), bot mengirim satu baris pemberitahuan dulu ("(Vann lagi ..., dibales asisten otomatis dulu ya 🤖)") sebelum balasan AI-nya — supaya orangnya tahu ini asisten, bukan kamu langsung, tapi tidak diulang-ulang tiap pesan biar tetap kerasa ngobrol biasa. AI juga diinstruksikan untuk jujur kalau ditanya langsung "ini AI ya?" dan tidak akan mengambil keputusan atau janji apa pun atas namamu.
+
+**Mesin AI-nya:** Gemini API dari Google (gratis, lihat `GEMINI_API_KEY` di bawah). Kalau API key belum diisi atau sedang error, bot tetap membalas dengan pesan jujur ("lagi ada gangguan, nanti dibales manual ya") daripada diam saja atau error aneh.
+
+Batasan yang perlu diketahui:
+- Cuma berlaku di chat pribadi. Pesan di grup tidak pernah dijawab AI, walau nyala.
+- Riwayat obrolan tiap kontak tersimpan di `data/ai.json` (bukan cuma memori), jadi tidak hilang kalau bot di-restart — beda dari `.editlog` yang memang sengaja cuma di memori.
+- Tingkat gratis Gemini API ada batas jumlah pemakaian per hari/menit. Kalau pesan masuk sangat banyak, bisa kena limit dan balasannya jadi pesan "ada gangguan" tadi.
+- Data percakapan dikirim ke server Google untuk diproses — jangan nyalain AI ini untuk kontak yang suka membahas hal sangat pribadi/sensitif kalau tidak nyaman datanya diproses pihak ketiga.
+
+### Setup Gemini API (gratis)
+
+1. Buka [aistudio.google.com](https://aistudio.google.com), login pakai akun Google.
+2. Klik "Get API key" → buat key baru. Jangan dihubungkan ke billing supaya tetap di tingkat gratis.
+3. Taruh key itu di `config.js`:
+   ```js
+   GEMINI_API_KEY: "AIzaSy...",
+   ```
+4. Ketik `.aion` di bot.
+
+`GEMINI_MODEL` di `config.js` (bawaan `gemini-1.5-flash`) bisa diganti kalau Google sewaktu-waktu mengubah nama model tingkat gratisnya — cek nama model terbaru di aistudio.google.com kalau suatu saat `.aion` mulai gagal terus dengan error dari Gemini.
 
 ## Catatan
 

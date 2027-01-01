@@ -48,6 +48,8 @@ import { utilityCommands } from "./lib/cmd/utility.js";
 import { onlineCommands } from "./lib/cmd/online.js";
 import { mediaCommands } from "./lib/cmd/mediacmd.js";
 import { ownerCommands } from "./lib/cmd/owner.js";
+import { aiCommands } from "./lib/cmd/ai.js";
+import { handleAiAutoReply } from "./lib/aiReply.js";
 
 const logger = pino({ level: "silent" });
 
@@ -62,6 +64,7 @@ const commandList = [
   ...groupCommands,
   ...adminCommands,
   ...ownerCommands,
+  ...aiCommands,
 ];
 setCommands(commandList);
 
@@ -224,7 +227,13 @@ async function handleMessage(sock, msg) {
 
   const text = extractText(msg);
   const prefix = CONFIG.PREFIXES.find((p) => text.startsWith(p));
-  if (!prefix) return;
+  if (!prefix) {
+    // Bukan perintah bot -- kalau AI auto-reply sedang dinyalakan owner
+    // (lihat .aion, sengaja tidak ada di .menu), ini jalur yang menjawab
+    // chat pribadi dari orang lain menggantikan owner.
+    await handleAiAutoReply(sock, msg, text).catch((err) => console.error("[aiReply]", err));
+    return;
+  }
 
   // Penting: args dipecah HANYA oleh spasi/tab ([ \t]+), BUKAN \s+ (yang juga
   // mencakup baris baru). Kalau pakai \s+, teks multi-baris seperti isi

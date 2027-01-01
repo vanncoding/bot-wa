@@ -44,6 +44,12 @@ export const CONFIG = {
   PROFILE_STATUS_ON: "🟢 Bot aktif • ketik .menu",
   PROFILE_STATUS_OFF: "🔴 Bot sedang offline",
   DEVICE_PROFILE: "ubuntu",
+  // AI auto-reply (.aion/.aioff/.aistatus/.aireset -- sengaja tidak ada
+  // di .menu). Isi GEMINI_API_KEY dulu sebelum nyalain .aion, ambil
+  // gratis di aistudio.google.com (login Google -> "Get API key",
+  // jangan dihubungkan ke billing supaya tetap gratis).
+  GEMINI_API_KEY: "",
+  GEMINI_MODEL: "gemini-1.5-flash",
   USE_PAIRING_CODE: true,
   TEMP_DIR: "./temp",
 };
