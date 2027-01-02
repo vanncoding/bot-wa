@@ -308,7 +308,15 @@ Batasan yang perlu diketahui:
    ```
 4. Ketik `.aion` di bot.
 
-`GEMINI_MODEL` di `config.js` (bawaan `gemini-1.5-flash`) bisa diganti kalau Google sewaktu-waktu mengubah nama model tingkat gratisnya — cek nama model terbaru di aistudio.google.com kalau suatu saat `.aion` mulai gagal terus dengan error dari Gemini.
+`GEMINI_MODEL` di `config.js` (bawaan `gemini-3.5-flash-lite`) bisa diganti kalau Google sewaktu-waktu mengubah nama model tingkat gratisnya — Google cukup sering memensiunkan nama model lama (API key yang baru dibuat biasanya tidak kebagian model-model lama itu lagi, walau masih kelihatan di daftar).
+
+Kalau `.aion` gagal terus dengan error **404** dari Gemini, cek dulu daftar model yang masih bisa dipakai API key-mu. Jalankan ini di Termux (ganti `ISI_API_KEY` dengan key aslimu):
+```
+curl "https://generativelanguage.googleapis.com/v1beta/models?key=ISI_API_KEY"
+```
+Cari nama model yang di bagian `"supportedGenerationMethods"`-nya ada `"generateContent"`, lalu tempel nama itu ke `GEMINI_MODEL` di `config.js`.
+
+Kalau errornya malah **"Gemini API terlalu lama merespons"**: bot sudah otomatis mencoba 2 kali sebelum menyerah (berguna buat koneksi yang kadang lambat/putus, misal lewat VPN atau data seluler yang tidak stabil). Kalau tetap gagal terus, itu tandanya memang jaringan ke server Google sedang bermasalah dari lokasimu, bukan salah konfigurasi.
 
 ## Catatan
 

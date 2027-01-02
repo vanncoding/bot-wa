@@ -49,7 +49,14 @@ export const CONFIG = {
   // gratis di aistudio.google.com (login Google -> "Get API key",
   // jangan dihubungkan ke billing supaya tetap gratis).
   GEMINI_API_KEY: "",
-  GEMINI_MODEL: "gemini-1.5-flash",
+  // gemini-1.5-flash dan gemini-2.5-flash sudah dipensiunkan Google untuk
+  // API key BARU (per kebijakan Google, cuma pengguna lama model itu yang
+  // masih boleh pakai). Ini nama model terbaru yang direkomendasikan
+  // Google sendiri untuk proyek baru per awal 2027. Kalau suatu saat
+  // error 404 lagi (tandanya Google ganti nama model lagi), jalankan
+  // perintah curl di README bagian "AI auto-reply" buat lihat daftar
+  // model yang masih bisa dipakai key-mu, lalu ganti baris ini.
+  GEMINI_MODEL: "gemini-3.5-flash-lite",
   USE_PAIRING_CODE: true,
   TEMP_DIR: "./temp",
 };
